@@ -1,35 +1,65 @@
 # Laravel Print Kit
 
-Paquete MIT `ahinest/laravel-print-kit`, namespace `Ahinest\LaravelPrintKit`.
-Incluye persistencia configurable, diseño, resolución de datos, renderizado HTML
-de etiquetas con medidas físicas y una API opcional para el diseñador.
-Produce documentos para preview e impresión desde navegador.
-No incluye interfaz visual, PDF ni impresión directa.
+[![Laravel 10.x](https://img.shields.io/badge/Laravel-10.x-red.svg)](https://laravel.com/docs/10.x)
+[![Laravel 11.x](https://img.shields.io/badge/Laravel-11.x-red.svg)](https://laravel.com/docs/11.x)
+[![Laravel 12.x](https://img.shields.io/badge/Laravel-12.x-red.svg)](https://laravel.com/docs/12.x)
+[![Laravel 13.x](https://img.shields.io/badge/Laravel-13.x-red.svg)](https://laravel.com/docs/13.x)
 
-## Compatibilidad e instalación
+[![CI](https://github.com/ahinest-labs/laravel-print-kit/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ahinest-labs/laravel-print-kit/actions/workflows/tests.yml)
+[![Latest stable version](https://img.shields.io/packagist/v/ahinest/laravel-print-kit)](https://packagist.org/packages/ahinest/laravel-print-kit)
+[![Total downloads](https://img.shields.io/packagist/dt/ahinest/laravel-print-kit)](https://packagist.org/packages/ahinest/laravel-print-kit)
+[![License](https://img.shields.io/github/license/ahinest-labs/laravel-print-kit)](https://github.com/ahinest-labs/laravel-print-kit/blob/main/LICENSE)
 
-| Framework admitido | PHP en CI | Testbench | PHPUnit en CI |
-| --- | --- | --- | --- |
-| Laravel 10.48 o posterior de la rama 10 | 8.1, 8.2, 8.3 | 8 | 10.5 |
-| Laravel 11 | 8.2, 8.3, 8.4 | 9 | 11.5 |
-| Laravel 12 | 8.2, 8.3, 8.4, 8.5 | 10 | 11.5 |
-| Laravel 13 | 8.3, 8.4, 8.5 | 11 | `^12.5.8` |
+## User guide
 
-Composer exige PHP `^8.1` e Illuminate `^10.48 || ^11.0 || ^12.0 || ^13.0`.
-Laravel 11 y 12 requieren PHP 8.2 como mínimo. Laravel 13 requiere PHP 8.3 o superior.
-No se fija `config.platform.php`. El formatter usa `brick/math ^0.12 || ^0.13 || ^0.14`
-como dependencia directa para preservar la precisión de cadenas decimales.
-Laravel 13 y el paquete admiten en común Brick Math `^0.14.2`.
+[![English](https://img.shields.io/badge/lang-en-red.svg)](README.md)
+[![Español](https://img.shields.io/badge/lang-es-yellow.svg)](README.es.md)
 
-El mínimo Laravel 10.48 permite las consultas JSON utilizadas con SQLite.
+Laravel Print Kit (`ahinest/laravel-print-kit`, MIT) lets you design labels with physical dimensions and generate HTML for browser previews and printing. Package classes use the `Ahinest\LaravelPrintKit` namespace.
 
-Los rangos PHP se contrastaron con las [notas oficiales de Laravel](https://laravel.com/docs/13.x/releases)
-y la [tabla de Testbench](https://packages.tools/testbench#version-compatibility).
-La compatibilidad técnica del paquete no prolonga el mantenimiento de cada framework.
-Cada aplicación debe mantener su framework actualizado con los parches de seguridad
-disponibles para su rama; una rama sin mantenimiento no recibe esa garantía.
+## Features
 
-Instalación:
+- [Configure storage](#configuration) for formats, paper sizes and fields.
+- [Design and validate labels](#usage-and-examples) with literal text and dynamic fields.
+- [Resolve data](#data-resolution) from final values, records or batch queries.
+- [Generate HTML](#html-rendering-and-preview) with escaped text and [QR codes](#qr-code-fields).
+- [Customize models, columns and transformations](#customization).
+- [Integrate a designer through the optional HTTP API](#designer-http-api).
+
+The package does not include a visual interface, PDF generation or direct printing.
+
+## Requirements and compatibility
+
+Composer requires PHP `^8.1` and Illuminate `^10.48 || ^11.0 || ^12.0 || ^13.0`.
+Laravel 11 and 12 require at least PHP 8.2. Laravel 13 requires PHP 8.3 or later.
+The package leaves `config.platform.php` unset. The formatter depends directly on
+`brick/math ^0.12 || ^0.13 || ^0.14` to preserve decimal string precision.
+Laravel 13 and this package both support Brick Math `^0.14.2`.
+
+Laravel 10.48 is the minimum for the JSON queries used with SQLite.
+
+The package requires `ext-xmlwriter`. BaconQrCode requires `iconv`. Supported BaconQrCode versions are `^2.0.8 || ^3.0.3`.
+
+| Laravel | Minimum PHP | PHP in GitHub Actions | Testbench | PHPUnit in CI |
+| --- | --- | --- | --- | --- |
+| 10.x (from 10.48) | 8.1 | 8.1, 8.2, 8.3 | 8 | 10.5 |
+| 11.x | 8.2 | 8.2, 8.3, 8.4 | 9 | 11.5 |
+| 12.x | 8.2 | 8.2, 8.3, 8.4, 8.5 | 10 | 11.5 |
+| 13.x | 8.3 | 8.3, 8.4, 8.5 | 11 | `^12.5.8` |
+
+The PHP ranges were checked against the [Laravel release notes](https://laravel.com/docs/13.x/releases)
+and the [Testbench compatibility table](https://packages.tools/testbench#version-compatibility).
+Package compatibility does not extend framework maintenance. Applications should
+install the latest security patches available for their framework branch.
+Unmaintained branches have no guarantee of further patches.
+
+## Installation
+
+Laravel automatically discovers `PrintKitServiceProvider`. Migrations are published
+on request. The provider never loads or runs them automatically. For existing tables,
+publish only the configuration and manage the schema yourself.
+
+For a new installation with the default tables, run these commands from your Laravel application.
 
 ```bash
 composer require ahinest/laravel-print-kit
@@ -38,11 +68,28 @@ php artisan vendor:publish --tag=print-kit-migrations
 php artisan migrate
 ```
 
-Después de migrar, configurar los registros de la aplicación. La configuración
-publicada tiene `drivers => []`, `systems => []` y `categories => []`.
-El provider arranca sin registros; resolver desde un origen requiere registrarlo.
+### Local installation
 
-Ejemplo mínimo para los ejemplos de esta guía, no defaults del paquete:
+To install from a local checkout, add this `path` repository to the application's `composer.json`.
+
+```json
+{
+  "repositories": [
+    {"type": "path", "url": "../laravel-print-kit", "options": {"symlink": true}}
+  ],
+  "require": {"ahinest/laravel-print-kit": "@dev"}
+}
+```
+
+Then run `composer update ahinest/laravel-print-kit` in that application.
+
+## Configuration
+
+After migrating, configure the application's registries. The published configuration
+starts with `drivers => []`, `systems => []` and `categories => []`.
+The provider boots with empty registries. Register a source before resolving data from it.
+
+Add these entries to the array in `config/print-kit.php` to follow the examples in this guide. The names and values are specific to the example application.
 
 ```php
 'drivers' => [
@@ -63,242 +110,108 @@ Ejemplo mínimo para los ejemplos de esta guía, no defaults del paquete:
 ],
 ```
 
-Los defaults de aplicación anteriores son opcionales: también se pueden indicar
-`driver` y `system` explícitamente al crear los modelos. La conexión `inventory`
-debe existir en `config/database.php` cuando se usa DatabaseDataResolver.
-ProvidedValues no necesita registries y ProvidedRecord no abre el origen.
-`ET` es la categoría funcional de etiquetas, no un sistema de negocio ficticio.
+These application defaults are optional. You can also specify `driver` and `system`
+when creating models. The `inventory` connection must exist in `config/database.php`
+when using DatabaseDataResolver. ProvidedValues needs no registries and ProvidedRecord
+does not open the source. `ET` identifies the label category independently of the business system.
 
-Laravel descubre automáticamente `PrintKitServiceProvider`. Las migraciones
-solo se publican a petición: no se cargan ni ejecutan automáticamente.
-Para tablas existentes, publicar únicamente el config y administrar su esquema.
+### Connection, system and category registries
 
-Para una instalación local, añadir un repositorio `path` en la aplicación:
-
-```json
-{
-  "repositories": [
-    {"type": "path", "url": "../laravel-print-kit", "options": {"symlink": true}}
-  ],
-  "require": {"ahinest/laravel-print-kit": "@dev"}
-}
-```
-
-Después ejecutar `composer update ahinest/laravel-print-kit` en esa aplicación.
-La licencia MIT completa está en [LICENSE](LICENSE).
-
-## Persistencia y defaults
-
-Todas las tablas predeterminadas tienen `id` BIGINT autoincremental y timestamps
-`created_at` / `updated_at` nullable administrados por Eloquent.
-
-| Tabla | Campos específicos y defaults |
-| --- | --- |
-| print_fields | driver y system requeridos por el modelo; category=ET o *; placeholder obligatorio (100); display_name obligatorio (255); description nullable; data_type=C (32); usable_in_detail=false; associated_field obligatorio (128) |
-| print_paper_sizes | name obligatorio (255); description nullable; width y height DECIMAL(10,4) positivos, en cm; is_active=true |
-| print_formats | code obligatorio UNIQUE (100); name obligatorio (255); copies=1; preview=true; printer nullable (255); paper_size_id obligatorio FK; orientation=V; system requerido por el modelo; category=ET; version=1; detail con schema 1 vacío; margins con cuatro ceros; use_default_printer=false; disabled=false; parameters nullable |
-
-`system` es CHAR(3), `orientation` CHAR(1) y `category` es CHAR(2) en
-formatos y VARCHAR(2) en PrintField para admitir * sin relleno.
-`driver` es VARCHAR(100). Las descripciones son TEXT nullable.
-Copias y versión son enteros entre 1 y 2147483647.
-Las medidas de papel admiten 0.0001..999999.9999 cm.
-Los JSON son `detail`, `margins` y `parameters`.
-
-Índices: UNIQUE `print_fields(driver, system, category, placeholder)`,
-`print_fields(system, category)` y
-`print_formats(system, category, disabled)`. La FK de papel restringe su eliminación
-si hay formatos que lo utilizan. El catálogo admite tamaños personalizados; no
-se crean semillas obligatorias.
-
-Casts:
-
-- PrintField: usable_in_detail → boolean.
-- PaperSize: width/height → decimal:4, devueltos como cadenas; is_active → boolean.
-- PrintFormat: copies/version → integer; preview/use_default_printer/disabled →
-  boolean; detail/margins/parameters → array. NULL sigue siendo NULL en parameters.
-
-`preview` y `copies` son metadatos del formato. El consumidor decide cómo usarlos
-y cuándo expandir las copias; el renderer no las multiplica. Guardar una
-impresora o preview=false no ejecuta ninguna impresión.
-Los defaults JSON se asignan desde el modelo, sin defaults SQL específicos
-de un motor. Las escrituras SQL de bajo nivel deben proporcionar los JSON no nulos.
-
-## Un área libre para etiquetas
-
-La categoría ET utiliza toda la superficie del papel como un área libre, limitada
-por sus márgenes. No hay secciones, encabezados, pies ni detalle repetitivo.
-El origen (0, 0) es la esquina superior izquierda; x aumenta hacia la derecha,
-y hacia abajo.
-
-`PrintFormat.detail` contiene la definición completa del diseño.
-
-## Schema 1 exacto
-
-```json
-{
-  "schema_version": 1,
-  "elements": [
-    {
-      "id": "field-description",
-      "type": "field",
-      "field": "DESCRIPTION",
-      "x": "0.2500",
-      "y": "0.3000",
-      "width": "4.0000",
-      "height": "0.5000",
-      "style": {
-        "font_size": 10,
-        "font_weight": "normal",
-        "text_align": "left"
-      }
-    },
-    {
-      "id": "text-price",
-      "type": "text",
-      "text": "Precio Bs.",
-      "x": "0.2500",
-      "y": "1.2000",
-      "width": "1.5000",
-      "height": "0.4000"
-    }
-  ]
-}
-```
-
-Reglas de estructura:
-
-- `schema_version` debe ser el entero 1; `elements` es una lista ordenada, que
-  puede estar vacía. El último elemento se dibujará encima; no existe z_index.
-- Cada elemento exige id, type, x, y, width, height y su contenido específico.
-- id es una cadena UTF-8 no vacía, de hasta 128 bytes, única en el diseño.
-  UUID es válido, pero no obligatorio.
-- type=field exige `field`: un placeholder canónico de hasta 100 caracteres,
-  con sintaxis de identificador. Nunca representa associated_field.
-- type=text exige `text`: texto UTF-8 literal; se permite la cadena vacía.
-  El diseño no interpreta HTML; el renderer muestra este contenido como texto escapado.
-- `style` es opcional, al igual que cada propiedad de estilo. Solo admite
-  font_size, font_weight y text_align. Un estilo vacío se normaliza omitiéndolo.
-- font_weight: normal o bold. text_align: left, center o right.
-- Las propiedades desconocidas se rechazan para evitar pérdida silenciosa.
-  Nuevas propiedades opcionales podrán incorporarse mediante evolución del
-  parser de schema 1; los consumidores antiguos deberán actualizarse para usarlas.
-
-### Unidades y precisión
-
-Papel, x, y, width, height y márgenes se expresan en **centímetros**.
-La excepción es **style.font_size, expresado en puntos tipográficos (pt)**:
-es una propiedad tipográfica, no una dimensión geométrica.
-font_size debe ser un número JSON finito estrictamente mayor que cero;
-por ejemplo, 10 o 10.5. No acepta cadenas, booleanos ni NULL.
-
-Las medidas geométricas aceptan enteros, números finitos o cadenas decimales
-no negativas con hasta cuatro decimales. Se recomiendan cadenas como `"0.25"`.
-Se serializan de forma canónica como `"0.2500"`.
-No se acepta notación científica en cadenas, signos, comas decimales ni precisión
-adicional; se rechaza en lugar de redondear. Máximo por medida: 999999.9999.
-x/y admiten cero; width/height deben ser estrictamente positivas.
-
-La clase Decimal usa escala fija y sumas de cadenas decimales para evitar errores
-como 0.1 + 0.2 > 0.3 y depender de extensiones numéricas o enteros de 64 bits.
-No se convierten medidas a píxeles, puntos, dots ni unidades de impresora.
-
-### Dos versiones distintas
-
-- `PrintFormat.version`: revisión del formato almacenado; comienza en 1.
-- `detail.schema_version`: versión del contrato JSON; comienza en 1.
-
-Una revisión 7 puede utilizar schema 1. La revisión no se incrementa automáticamente.
-No incluye migración automática entre versiones de schema.
-
-## Clases y API de dominio
-
-Las clases del namespace `Ahinest\LaravelPrintKit\Design` son:
-
-| Clase | Responsabilidad |
-| --- | --- |
-| LabelDesign | Documento inmutable y orden de elementos |
-| DesignElement | Factory y propiedades comunes de cajas |
-| FieldElement | Referencia a placeholder |
-| TextElement | Texto literal |
-| ElementStyle | Propiedades tipográficas opcionales |
-| Decimal | Medidas con cuatro decimales y sumas exactas |
-| LabelDesignValidator | Reglas relativas al formato, papel y catálogo |
-| InvalidDesign | Error con ruta de propiedad y método errors() |
+This example for `config/print-kit.php` uses application-specific connection, system,
+table and key names. You can choose your own. ET identifies the currently supported label type.
 
 ```php
-use Ahinest\LaravelPrintKit\Design\LabelDesign;
-use Ahinest\LaravelPrintKit\Design\TextElement;
-
-$design = LabelDesign::fromArray($format->detail);
-$design->elements();
-$design->toArray();
-$design->validateFor($format);
-
-$text = TextElement::fromArray([
-    'id' => 'price-caption',
-    'type' => 'text',
-    'text' => 'Precio Bs.',
-    'x' => '0.25', 'y' => '1.20',
-    'width' => '1.50', 'height' => '0.40',
-    'style' => ['font_size' => 10],
-]);
-
-$changed = $design->withElement($text);
-$format->setDesign($changed)->save();
+'drivers' => [
+    'warehouse' => ['label' => 'Almacén', 'description' => 'Origen secundario de ejemplo.'],
+    'inventory' => ['label' => 'Inventario', 'description' => 'Origen principal de ejemplo.'],
+],
+'systems' => [
+    'INV' => [
+        'label' => 'Inventario',
+        'description' => 'Productos y existencias.',
+        'table' => 'products',
+        'key' => 'sku',
+        'categories' => ['ET'],
+    ],
+],
+'categories' => [
+    'ET' => ['label' => 'Etiquetas', 'description' => 'Impresión de etiquetas.'],
+],
 ```
 
-`LabelDesign::empty()` crea el diseño vacío válido.
-`withElement()` añade al final y rechaza ids repetidos.
-`replaceElement()` reemplaza un id existente conservando su posición.
-`withoutElement()` elimina un id existente.
-`reorder()` requiere la lista completa de ids, sin repetidos.
-Todos devuelven una nueva instancia. Ninguna operación altera el diseño original
-ni guarda automáticamente en base de datos.
+Driver identifiers are Laravel connection names chosen by the application. A SQL Server
+connection can be called `sqlsrv`, `inventory` or any other configured name.
+Database mode requires these connections in `config/database.php`.
+ProvidedRecord only requires DriverRegistry to allow them and never opens them.
+SystemRegistry never contains a driver. INV uses the same table and key with
+both warehouse and inventory. Set the catalog connection independently using
+`print-kit.database.connection`.
 
-Las factories garantizan estructura válida sin consultar la base.
-`validateFor()` necesita la aplicación Laravel inicializada; también puede
-inyectarse `LabelDesignValidator` y llamar a `validate($design, $format)`.
+Explicit drivers, systems, categories and transformers sections replace their
+entire defaults, even when empty. Column maps and model defaults still merge partially.
 
-## Validación contextual y guardado
+```php
+use Ahinest\LaravelPrintKit\Data\Registries\DriverRegistry;
+use Ahinest\LaravelPrintKit\Data\Registries\SystemRegistry;
+use Ahinest\LaravelPrintKit\Data\Registries\CategoryRegistry;
 
-El validador comprueba:
+$drivers = app(DriverRegistry::class)->all(); // Map keyed by code.
+$option = $drivers['warehouse']->toArray();       // value, label, description.
+$system = app(SystemRegistry::class)->get('INV');
+$table = $system->table;
+$key = $system->key;
+$categories = app(CategoryRegistry::class)->all();
+```
 
-1. Formato ET, sistema de tres caracteres, orientación V/H y papel existente.
-2. V conserva width/height; H intercambia las dimensiones efectivas.
-3. Los cuatro márgenes son no negativos y dejan un área imprimible positiva.
-   Se aplican sobre los ejes efectivos después de orientar el papel.
-4. x ≥ left, y ≥ top, x + width + right ≤ ancho efectivo,
-   y + height + bottom ≤ alto efectivo. Se permiten los límites exactos.
-5. Cada field tiene una definición efectiva con usable_in_detail=true para el
-   mismo system: categoría ET antes de *, dentro de cada driver. Basta un driver
-   disponible para validar la plantilla, que no fija conexión. La resolución
-   de datos exige después disponibilidad en el driver seleccionado.
-   Puede reutilizarse un placeholder en varias cajas con ids distintos.
+All three registries validate their entire configuration. System codes contain
+three uppercase ASCII letters or digits and start with a letter. Category codes
+use the same rule with two characters. Drivers accept 1 to 100 letters, digits,
+hyphens or underscores. Both a nonempty label and a string description are required.
+Table and key names must be simple identifiers of up to 128 characters, without
+schema qualifiers, dots, expressions or SQL. Register every category used by a system.
+Registries allow additional categories, although the label service currently resolves only ET.
 
-Se consulta una vez el papel y, si hay elementos field, se consulta el conjunto de
-placeholders habilitados. Se respetan clases, tablas, alias, scopes y conexiones
-configuradas. No se confía en una relación paperSize cargada anteriormente.
-Nunca se abre la conexión contenida en PrintField.driver.
+### Persistence and defaults
 
-`PrintFormat::setDesign()` valida antes de asignar.
-`PrintFormat::save()` vuelve a validar el diseño completo y su contexto.
-Una asignación directa de detail también pasa por el parser estructural.
-Cargar el modelo completo antes de editarlo; una proyección sin detail no puede
-guardarse como formato válido.
+All default tables have an auto-incrementing BIGINT `id` and nullable
+`created_at` / `updated_at` timestamps managed by Eloquent.
 
-Las actualizaciones masivas por query de detail, paper_size_id, orientation,
-margins, system o category se rechazan, incluidas rutas JSON y nombres físicos.
-Usar `$format->update([...])` o `setDesign()->save()` sobre una instancia.
-Las actualizaciones masivas de otros atributos mantienen casts y validaciones.
+| Table | Fields and defaults |
+| --- | --- |
+| print_fields | Model requires driver and system, category=ET or `*`, required placeholder (100), required display_name (255), nullable description, data_type=C (32), usable_in_detail=false, required associated_field (128) |
+| print_paper_sizes | Required name (255), nullable description, positive width and height in cm as DECIMAL(10,4), is_active=true |
+| print_formats | Required UNIQUE code (100), required name (255), copies=1, preview=true, nullable printer (255), required paper_size_id FK, orientation=V, model requires system, category=ET, version=1, empty schema 1 design in detail, four zeros in margins, use_default_printer=false, disabled=false, nullable parameters |
 
-La validación comprueba una instantánea del catálogo: cambiar después un papel
-o un campo puede invalidar diseños existentes. Deben revalidarse antes de un
-renderizado. No se añade bloqueo global ni propagación automática.
-SQL directo, toBase(), getQuery() e INSERT masivos eluden validaciones y eventos,
-como en Eloquent; no son APIs de escritura de dominio.
+`system` is CHAR(3), `orientation` is CHAR(1) and `category` is CHAR(2) on formats.
+PrintField uses VARCHAR(2) for category to store `*` without padding.
+`driver` is VARCHAR(100). Descriptions are nullable TEXT.
+Copies and version are integers from 1 to 2147483647.
+Paper dimensions range from 0.0001 to 999999.9999 cm.
+The JSON columns are `detail`, `margins` and `parameters`.
 
-## Ejemplo completo
+Indexes include UNIQUE `print_fields(driver, system, category, placeholder)`,
+`print_fields(system, category)` and `print_formats(system, category, disabled)`.
+The paper size foreign key prevents deletion while formats reference the size.
+The catalog accepts custom sizes and requires no seed data.
+
+Eloquent applies the following casts.
+
+- PrintField casts usable_in_detail to boolean.
+- PaperSize returns width/height as decimal:4 strings and casts is_active to boolean.
+- PrintFormat casts copies/version to integers, preview/use_default_printer/disabled
+  to booleans and detail/margins/parameters to arrays. NULL in parameters stays NULL.
+
+`preview` and `copies` are format metadata. The application decides how to use them
+and when to expand copies. The renderer never multiplies labels. Saving a printer
+or setting preview=false does not trigger printing.
+Models supply JSON defaults without database-specific SQL defaults.
+Low-level SQL writes must supply all non-nullable JSON columns.
+
+## Usage and examples
+
+### Create and save a label
+
+Run this code in a bootstrapped Laravel application after migrating and setting the `inventory` and `INV` defaults from the configuration example. Start with a catalog that does not yet contain the format code or field definition.
 
 ```php
 use Ahinest\LaravelPrintKit\Design\LabelDesign;
@@ -335,167 +248,193 @@ $format->paperSize;
 $paper->formats;
 ```
 
-## Tablas, modelos y columnas configurables
+This saves format `INVETQ00` with a 5 × 3 cm label and a `DESCRIPTION` field. The last two expressions access the format's paper size and the formats that use that size.
 
-El config contiene `models`, `tables`, `columns`, `defaults` y
-`database.connection`. El proveedor fusiona recursivamente los mapas parciales.
+### Free-form label area
 
-```php
-return [
-    'database' => ['connection' => null],
-    'tables' => ['fields' => 'campos_impresion'],
-    'columns' => [
-        'fields' => [
-            'placeholder' => 'comodin',
-            'display_name' => 'nombre',
-            'description' => 'descripcion',
-            'usable_in_detail' => 'en_detalle',
-        ],
-    ],
-];
+Category ET uses the whole sheet as a free-form area bounded by its margins.
+There are no sections, headers, footers or repeating detail rows.
+The origin (0, 0) is the top-left corner. The x coordinate increases to the right
+and y increases downward.
+
+`PrintFormat.detail` holds the complete design definition.
+
+### JSON schema 1
+
+```json
+{
+  "schema_version": 1,
+  "elements": [
+    {
+      "id": "field-description",
+      "type": "field",
+      "field": "DESCRIPTION",
+      "x": "0.2500",
+      "y": "0.3000",
+      "width": "4.0000",
+      "height": "0.5000",
+      "style": {
+        "font_size": 10,
+        "font_weight": "normal",
+        "text_align": "left"
+      }
+    },
+    {
+      "id": "text-price",
+      "type": "text",
+      "text": "Precio Bs.",
+      "x": "0.2500",
+      "y": "1.2000",
+      "width": "1.5000",
+      "height": "0.4000"
+    }
+  ]
+}
 ```
 
-Las entidades son fields/formats/paper_sizes; las claves de clases son
-field/format/paper_size. La configuración debe establecerse antes de crear modelos.
-No se debe cambiar el mapa durante la vida de una instancia.
+The following rules define the structure.
 
-La conexión de almacenamiento puede configurarse globalmente o con `on()` /
-`setConnection()`. No es el driver del origen de datos.
-Cambiar defaults afecta los modelos, no los defaults SQL previamente instalados.
-Las migraciones iniciales conservan sus defaults SQL de compatibilidad (`mysql`,
-`INV`, `ET`); estos no registran conexiones ni sistemas. Las escrituras SQL directas
-deben proporcionar explícitamente driver/system. Los modelos no asignan un
-origen ni sistema de aplicación predeterminado.
-Las tres migraciones originales siempre crean el esquema predeterminado;
-las tablas heredadas deben aportar columnas, tipos, índices y constraints compatibles.
+- `schema_version` must be the integer 1. `elements` is an ordered list that may
+  be empty. The last element appears on top. There is no z_index.
+- Every element requires id, type, x, y, width, height and its type-specific content.
+- Each id must be a nonempty UTF-8 string of up to 128 bytes, unique within the design.
+  UUIDs are valid and optional.
+- type=field requires `field`, a canonical placeholder of up to 100 characters
+  with identifier syntax. It never refers to associated_field.
+- type=text requires `text`, a literal UTF-8 string that may be empty.
+  The renderer escapes the text and never interprets its contents as HTML.
+- `style` and all its properties are optional. Only font_size, font_weight and
+  text_align are allowed. Normalization omits an empty style.
+- font_weight accepts normal or bold. text_align accepts left, center or right.
+- The parser rejects unknown properties to prevent silent data loss. Schema 1
+  may gain optional properties as the parser evolves. Older consumers will
+  need updates to use them.
 
-`ColumnResolver` traduce identificadores, `HasCanonicalColumns` hidrata atributos
-canónicos y `CanonicalQueryBuilder` traduce consultas/escrituras.
-`CanonicalBuilder` aplica casts a actualizaciones masivas permitidas.
-Casts, fillable, hidden, accessors, dirty/original y serialización permanecen canónicos.
+#### Units and precision
 
-Se prueban create/read/select/where/update/delete, get/first/value/pluck/cursor,
-filtros anidados, whereIn/whereNull/whereBetween/whereColumn/whereDate,
-orden, agregación, JSON, paginación y updateOrCreate.
-También funcionan claves/timestamps renombrados, carga diferida/anticipada,
-asociación, whereHas y withCount.
+Paper dimensions, x, y, width, height and margins use **centimeters**.
+The typographic property **style.font_size uses points (pt)**.
+It requires a finite JSON number strictly greater than zero, such as 10 or 10.5.
+Strings, booleans and NULL are invalid.
 
-```php
-PrintField::where('placeholder', 'DESCRIPTION')
-    ->update(['description' => 'Descripción ampliada']);
+Geometric measurements accept nonnegative integers, finite numbers or decimal
+strings with up to four decimal places. Prefer strings such as `"0.25"`.
+The canonical serialized form is `"0.2500"`.
+The parser rejects scientific notation in strings, signs, decimal commas and
+excess precision without rounding. Each measurement has a maximum of 999999.9999.
+x and y may be zero. Width and height must be strictly positive.
 
-$field->column('description'); // descripcion
-$field->toArray();             // description, con nombre canónico
-```
+Decimal uses a fixed scale and adds decimal strings to avoid errors such as
+`0.1 + 0.2 > 0.3` without requiring numeric extensions or 64-bit integers.
+Measurements are never converted to pixels, points, dots or printer units.
 
-Los nombres configurados deben ser identificadores simples; no se aceptan SQL,
-mapas duplicados ni colisiones. SQL raw, joins manuales y alias de tablas requieren
-identificadores físicos escritos por el desarrollador y valores enlazados.
-El adaptador no analiza SQL arbitrario ni garantiza macros futuras.
+#### Two independent versions
 
-Para LIKE portable en todas las ramas, usar `where('campo', 'like', $pattern)`.
-`whereLike()` conserva la API nativa en Laravel 11, 12 y 13. En Laravel 10 utiliza LIKE
-según la collation y rechaza la opción caseSensitive=true. Esta única comprobación
-de capacidad evita llamar a un método ausente sin ramas basadas en números de versión.
+- `PrintFormat.version` tracks the stored format revision and starts at 1.
+- `detail.schema_version` identifies the JSON contract version and starts at 1.
 
-`increment`, `decrement`, sus variantes Each y `upsert` se rechazan en el
-builder Eloquent. Usar asignación + save o updateOrCreate; para concurrencia,
-añadir transacción y bloqueo desde la aplicación cuando corresponda.
+Revision 7 can use schema 1. Revisions do not increment automatically.
+There is no automatic migration between schema versions.
 
-### Sustituir modelos
+### Domain classes and API
 
-Los modelos predeterminados no son final. Heredarlos conserva defaults y validación.
-La propiedad protegida `$casts` permite definir conversiones en todas las ramas
-compatibles, incluido Laravel 10.
+The `Ahinest\LaravelPrintKit\Design` namespace contains these classes.
 
-Para respetar una clase configurada, resolverla:
+| Class | Responsibility |
+| --- | --- |
+| LabelDesign | Immutable document and element order |
+| DesignElement | Factory and shared box properties |
+| FieldElement | Placeholder reference |
+| TextElement | Literal text |
+| ElementStyle | Optional typography settings |
+| Decimal | Four-decimal measurements and exact sums |
+| LabelDesignValidator | Format, paper and catalog rules |
+| InvalidDesign | Error with a property path and an errors() method |
 
-```php
-$resolver = app(\Ahinest\LaravelPrintKit\Support\ModelResolver::class);
-$query = $resolver->make('field')->newQuery();
-```
-
-Cambiar config no altera referencias PHP directas como PrintField::create().
-Las relaciones y el validador sí utilizan el resolvedor.
-
-Un sustituto completo debe extender Eloquent Model e implementar el contrato
-`Ahinest\LaravelPrintKit\Contracts\PrintKitModel`, aportando printKitEntity() y
-column(). El trait `HasCanonicalColumns` proporciona el adaptador reutilizable.
-El sustituto es responsable de casts, defaults, reglas y hooks de guardado;
-puede usar el servicio LabelDesignValidator explícitamente sin heredar PrintFormat.
-
-
-## Resolución de datos
-
-La plantilla `LabelDesign` conserva únicamente geometría, estilo y contenido
-declarativo. `ResolvedLabel` representa una ejecución inmutable y añade `value`
-solo a los elementos field al serializar. No se guarda en Eloquent ni modifica
-`PrintFormat.detail`. El orden, los textos literales y las cajas se conservan.
-
-La geometría sigue expresándose en centímetros; `style.font_size` es la
-excepción tipográfica: puntos (pt), número finito estrictamente positivo.
-
-### Registros de conexiones, sistemas y categorías
-
-Ejemplo de configuración de `config/print-kit.php`. Los nombres de conexión,
-sistema, tabla y clave pertenecen a esta aplicación de ejemplo y no son requisitos
-del paquete. ET identifica el tipo de etiqueta actualmente soportado:
+Use the `$format` model from the previous example to add a caption to the design.
 
 ```php
-'drivers' => [
-    'warehouse' => ['label' => 'Almacén', 'description' => 'Origen secundario de ejemplo.'],
-    'inventory' => ['label' => 'Inventario', 'description' => 'Origen principal de ejemplo.'],
-],
-'systems' => [
-    'INV' => [
-        'label' => 'Inventario',
-        'description' => 'Productos y existencias.',
-        'table' => 'products',
-        'key' => 'sku',
-        'categories' => ['ET'],
-    ],
-],
-'categories' => [
-    'ET' => ['label' => 'Etiquetas', 'description' => 'Impresión de etiquetas.'],
-],
+use Ahinest\LaravelPrintKit\Design\LabelDesign;
+use Ahinest\LaravelPrintKit\Design\TextElement;
+
+$design = LabelDesign::fromArray($format->detail);
+$design->elements();
+$design->toArray();
+$design->validateFor($format);
+
+$text = TextElement::fromArray([
+    'id' => 'price-caption',
+    'type' => 'text',
+    'text' => 'Precio Bs.',
+    'x' => '0.25', 'y' => '1.20',
+    'width' => '1.50', 'height' => '0.40',
+    'style' => ['font_size' => 10],
+]);
+
+$changed = $design->withElement($text);
+$format->setDesign($changed)->save();
 ```
 
-Los identificadores driver son nombres de conexiones Laravel elegidos por el
-consumidor, no nombres obligatorios de motores. Una conexión SQL Server puede
-llamarse `sqlsrv`, `inventory` u otro nombre configurado.
-Las conexiones nombradas deben existir en `config/database.php` para el modo
-Database. ProvidedRecord no abre esas conexiones: basta que estén permitidas en
-DriverRegistry. SystemRegistry nunca contiene driver; INV usa la misma tabla y
-clave tanto con warehouse como con inventory. La conexión del catálogo se configura
-independientemente mediante `print-kit.database.connection`.
+`LabelDesign::empty()` creates a valid empty design.
+`withElement()` appends an element and rejects duplicate IDs.
+`replaceElement()` replaces an existing ID in place.
+`withoutElement()` removes an existing ID.
+`reorder()` requires the complete list of IDs without duplicates.
+Each operation returns a new instance, leaving the original design unchanged.
+None saves to the database automatically.
 
-Las secciones drivers/systems/categories/transformers explícitas reemplazan sus
-defaults completos, incluso si son vacías. Los mapas de columnas y defaults de
-modelos conservan la combinación parcial de mapas.
+Factories ensure a valid structure without querying the database.
+`validateFor()` requires a bootstrapped Laravel application. You can also
+inject `LabelDesignValidator` and call `validate($design, $format)`.
 
-```php
-use Ahinest\LaravelPrintKit\Data\Registries\DriverRegistry;
-use Ahinest\LaravelPrintKit\Data\Registries\SystemRegistry;
-use Ahinest\LaravelPrintKit\Data\Registries\CategoryRegistry;
+### Contextual validation and saving
 
-$drivers = app(DriverRegistry::class)->all(); // Mapa por código.
-$option = $drivers['warehouse']->toArray();       // value, label, description.
-$system = app(SystemRegistry::class)->get('INV');
-$table = $system->table;
-$key = $system->key;
-$categories = app(CategoryRegistry::class)->all();
-```
+The validator checks the following conditions.
 
-Los tres registros validan su configuración completa. Códigos de sistema:
-tres caracteres ASCII mayúsculos/numéricos, comenzando por letra; categorías:
-dos caracteres con la misma regla. Drivers: 1..100 letras, números, guiones o
-guiones bajos. Label no vacío y description string son obligatorios.
-Tabla y clave admiten un identificador simple de hasta 128 caracteres, sin
-schema, puntos, expresiones ni SQL. Todas las categorías del sistema deben
-estar registradas. Los registros admiten categorías adicionales, pero el
-servicio de etiquetas actual solo resuelve ET.
+1. An ET format, a three-character system, V/H orientation and an existing paper size.
+2. V keeps width and height. H swaps the effective dimensions.
+3. All four margins are nonnegative and leave a positive printable area.
+   They apply along the effective axes after orientation.
+4. x ≥ left, y ≥ top, x + width + right ≤ effective width and
+   y + height + bottom ≤ effective height. Exact boundaries are valid.
+5. Each field has an effective definition with usable_in_detail=true for the
+   same system. Within each driver, ET takes precedence over `*`. One available
+   driver suffices to validate the template, which does not specify a connection.
+   Data resolution later requires availability on the selected driver.
+   Several boxes with different IDs may reuse a placeholder.
 
-### Catálogo de PrintField
+The validator queries the paper size once. For designs with fields, it queries
+the set of enabled placeholders. It respects configured classes, tables, aliases,
+scopes and connections. It never relies on a previously loaded paperSize relation
+or opens the connection in PrintField.driver.
+
+`PrintFormat::setDesign()` validates before assignment.
+`PrintFormat::save()` revalidates the entire design and its context.
+Direct assignment to detail also invokes the structural parser.
+Load the full model before editing. A projection missing detail cannot be saved as a valid format.
+
+Query-level bulk updates to detail, paper_size_id, orientation, margins, system
+or category are rejected, including JSON paths and physical column names.
+Use `$format->update([...])` or `setDesign()->save()` on an instance.
+Bulk updates to other attributes retain casts and validation.
+
+Validation checks a snapshot of the catalog. Later changes to a paper size or
+field can invalidate existing designs. Revalidate them before rendering.
+There is no global locking or automatic propagation. As in Eloquent, raw SQL,
+toBase(), getQuery() and bulk INSERT operations bypass validation and events.
+Avoid using them as domain write APIs.
+
+### Data resolution
+
+The `LabelDesign` template stores only geometry, style and declarative content.
+`ResolvedLabel` represents one immutable result. Serialization adds `value` only
+to field elements. The result is never saved in Eloquent and leaves `PrintFormat.detail`
+unchanged. Element order, literal text and boxes remain intact.
+
+Geometry still uses centimeters. The typographic exception, `style.font_size`,
+is a strictly positive finite number in points (pt).
+
+#### PrintField catalog
 
 ```php
 use Ahinest\LaravelPrintKit\Models\PrintField;
@@ -522,16 +461,16 @@ PrintField::create([
 ]);
 ```
 
-La migración inicial incorpora UNIQUE(driver, system, category, placeholder),
-con nombre `print_fields_identity_unique`. Category utiliza VARCHAR(2) para que
-`*` no reciba relleno de CHAR.
+The initial migration adds UNIQUE(driver, system, category, placeholder)
+under the name `print_fields_identity_unique`. Category uses VARCHAR(2) to
+avoid CHAR padding on `*`.
 
-La categoría exacta gana siempre sobre *, dentro del mismo driver + system.
-Una definición exacta deshabilitada NO permite usar el wildcard como alternativa.
-No se permiten * en driver ni system. Distintos drivers pueden definir el mismo
-placeholder. Las comparaciones de resolución son exactas, incluso cuando la
-collation del catálogo ignora mayúsculas. El índice de la base puede imponer
-reglas de unicidad adicionales según su collation.
+Within a driver and system, the exact category always takes precedence over `*`.
+A disabled exact definition prevents fallback to the wildcard.
+Neither driver nor system accepts `*`. Different drivers may define the same
+placeholder. Resolution uses exact comparisons even with a case-insensitive
+catalog collation. The database index may impose additional uniqueness rules
+depending on its collation.
 
 ```php
 use Ahinest\LaravelPrintKit\Data\PrintFieldResolver;
@@ -542,42 +481,44 @@ $fields = $catalog->resolveMany('inventory', 'INV', 'ET', ['DESCRIPTION', 'PRICE
 $options = $catalog->fieldsFor('inventory', 'INV', 'ET');
 ```
 
-Los resultados son mapas por placeholder. fieldsFor elimina duplicados aplicando
-la precedencia y conserva la bandera usable_in_detail para futuros selectores.
-La resolución de etiquetas exige que esa bandera sea verdadera.
-Se usa ModelResolver y se respetan modelos, tablas, alias, scopes y conexión
-de almacenamiento. Si el modelo del catálogo no fija conexión, hereda la del
-formato. resolveMany recibe opcionalmente storageConnection para uso directo.
-La identidad duplicada en una tabla externa sin UNIQUE produce una excepción
-de dominio. El índice sigue siendo necesario para proteger escrituras concurrentes.
+The plural methods return maps keyed by placeholder. fieldsFor removes duplicates
+by precedence and retains the usable_in_detail flag for selectors.
+Label resolution requires that flag to be true.
+ModelResolver respects configured models, tables, aliases, scopes and the storage
+connection. A catalog model without an explicit connection inherits the format's
+connection. For direct use, resolveMany accepts an optional storageConnection.
+Duplicate identities in external tables without a UNIQUE constraint raise a domain
+exception. The index is still necessary to protect concurrent writes.
 
-### Tipos, NULL y decimales
+#### Types, NULL and decimals
 
-`DataType::parse($code)` expone kind y decimalPlaces nullable.
-El default del modelo, configuración y migración es C.
+`DataType::parse($code)` exposes kind and nullable decimalPlaces.
+The model, configuration and migration all default to C.
 
-| Código | Comportamiento |
+| Code | Behavior |
 | --- | --- |
-| C | Texto desde un escalar; NULL se convierte en cadena vacía. true produce "1", false produce "". |
-| N | Número decimal normalizado sin ceros fraccionarios finales; salida string. |
-| D | Decimal string sin imponer escala; conserva ceros fraccionarios del valor recibido. |
-| D,n | Exactamente n decimales, con n entero entre 0 y 18 inclusive. |
-| T | Transformer obligatorio; su resultado es final y omite el formatter. |
+| C | Converts a scalar to text. NULL becomes an empty string, true becomes "1" and false becomes "". |
+| N | Returns a normalized decimal string without trailing fractional zeros. |
+| D | Returns a decimal string without imposing a scale, preserving fractional zeros from the input. |
+| D,n | Returns exactly n decimal places, where n is an integer from 0 through 18. |
+| T | Requires a transformer. Its final result bypasses the formatter. |
 
-N/D/D,n rechazan NULL, booleanos, arrays y objetos. Las cadenas numéricas aceptan
-signo y punto decimal, sin separadores regionales ni notación exponencial, hasta
-1024 caracteres. C rechaza objetos y arrays; no ejecuta conversiones Stringable.
-Los valores finales, incluidos T y ProvidedValues, solo admiten escalares finitos,
-texto UTF-8 o NULL. Una clave ausente es distinta de una clave presente con NULL.
+N, D and D,n reject NULL, booleans, arrays and objects. Numeric strings may have
+a sign and decimal point, with up to 1024 characters. Locale-specific separators
+and exponential notation are invalid. C rejects objects and arrays and does not
+invoke Stringable conversions. Final values, including T and ProvidedValues, must
+be finite scalars, UTF-8 text or NULL. A missing key differs from a key set to NULL.
 
-D,n usa HALF_UP: empate alejándose de cero. Ejemplos: 125.555 → "125.56";
--125.555 → "-125.56"; 125 → "125.00" con D,2. No añade moneda ni miles.
-La aritmética utiliza brick/math y no convierte cadenas decimales a float.
-Se aceptan floats finitos por conveniencia, pero su precisión ya pudo perderse
-antes de entrar al paquete; para importes exactos utilizar strings.
-Decimal del diseño mantiene su responsabilidad geométrica independiente.
+D,n uses HALF_UP, rounding ties away from zero. With D,2, 125.555 becomes "125.56",
+-125.555 becomes "-125.56" and 125 becomes "125.00". The formatter adds no currency
+or thousands separators. Arithmetic uses brick/math without converting decimal
+strings to float. Finite floats are accepted for convenience but may already have
+lost precision. Use strings for exact amounts. The design's Decimal class handles
+geometry independently.
 
-### Los tres modos
+#### Three resolution modes
+
+These examples assume a `PRODUCT_LABEL` format with `DESCRIPTION` and `PRICE`, the preceding catalog and, for source queries, an `inventory` connection containing the listed products. These examples are independent of the `INVETQ00` format.
 
 ```php
 use Ahinest\LaravelPrintKit\Data\LabelResolver;
@@ -586,13 +527,13 @@ use Ahinest\LaravelPrintKit\Models\PrintFormat;
 $format = PrintFormat::where('code', 'PRODUCT_LABEL')->firstOrFail();
 $resolver = app(LabelResolver::class);
 
-// Valores canónicos finales: cero consultas después de cargar el formato.
+// Final canonical values require no queries after loading the format.
 $fromValues = $resolver->resolveWithValues(
     format: $format,
     values: ['DESCRIPTION' => 'Martillo profesional', 'PRICE' => 'Bs. 125,50'],
 );
 
-// Registro ya disponible: una consulta al catálogo, ninguna al origen.
+// A supplied record needs one catalog query and no source queries.
 $product = ['sku' => 'P001', 'description' => 'Martillo profesional', 'price' => '125.5'];
 $fromRecord = $resolver->resolveWithRecord(
     format: $format,
@@ -601,14 +542,14 @@ $fromRecord = $resolver->resolveWithRecord(
 );
 // PRICE => "125.50"
 
-// Registro completo obtenido de inventory.products mediante sku = P001.
+// Fetch the full record from inventory.products by sku = P001.
 $fromDatabase = $resolver->resolveByKey(
     format: $format,
     driver: 'inventory',
     key: 'P001',
 );
 
-// Consulta claves únicas y reconstruye el orden, incluidas repeticiones.
+// Query unique keys and restore the original order, including duplicates.
 $labels = $resolver->resolveByKeys(
     format: $format,
     driver: 'inventory',
@@ -620,136 +561,71 @@ foreach ($labels as $label) {
 }
 ```
 
-ProvidedValuesResolver valida presencia y valores finales; no usa registros de
-configuración, catálogo, associated_field, transformers ni formatter.
-Ignora claves adicionales que el diseño no utiliza. Un valor NULL explícito se
-conserva; un placeholder ausente produce MissingProvidedValue.
+ProvidedValuesResolver checks presence and final values without using configuration
+registries, the catalog, associated_field, transformers or the formatter.
+It ignores extra keys the design does not use. Explicit NULL values are preserved.
+A missing placeholder raises MissingProvidedValue.
 
-ProvidedRecordResolver usa RecordAccessor con arrays, propiedades públicas de
-objetos, ArrayAccess y atributos Eloquent. NULL se conserva si el atributo existe.
-ArrayAccess debe distinguir presencia mediante offsetExists; si su implementación
-usa isset y oculta NULL, envolver el registro en array o ArrayObject.
-Eloquent no carga relaciones. Accessors, scopes y transformers del consumidor
-son código de confianza y pueden ejecutar sus propias consultas.
+ProvidedRecordResolver uses RecordAccessor for arrays, public object properties,
+ArrayAccess and Eloquent attributes. It preserves NULL when the attribute exists.
+ArrayAccess must distinguish presence through offsetExists. If it uses isset and
+hides NULL, wrap the record in an array or ArrayObject.
+Eloquent does not load relationships. Application accessors, scopes and transformers
+are trusted code and may run their own queries.
 
-DatabaseDataResolver valida driver antes de abrir conexión. Consulta registros
-completos con SELECT * porque los transformers pueden necesitar otras columnas.
-Las claves deben formar una lista de strings no vacíos o enteros. Se consideran
-equivalentes un entero y su representación decimal canónica string (0 y "0").
-Las claves devueltas por la base deben coincidir exactamente con las solicitadas;
-no hay normalización de mayúsculas, espacios ni ceros iniciales según collation.
-La clave configurada debe identificar un registro único.
+DatabaseDataResolver validates the driver before opening a connection.
+It fetches complete records with `SELECT *` because transformers may need other
+columns. Keys must form a list of nonempty strings or integers. An integer and
+its canonical decimal string are equivalent, such as 0 and "0".
+Database keys must match the requested keys exactly. Resolution does not normalize
+case, spaces or leading zeros according to collation. The configured key must
+identify a unique record.
 
-No hay resultado parcial cuando falta una clave. RecordNotFound expone system,
-driver, keyField y keyValue; el mensaje omite keyValue para reducir exposición
-accidental en logs. Una clave no única en el origen produce InvalidResolvedValue.
+A missing key prevents partial results. RecordNotFound exposes system, driver,
+keyField and keyValue. Its message omits keyValue to reduce accidental disclosure
+in logs. A nonunique source key raises InvalidResolvedValue.
 
-| Modo | Consultas al catálogo | Consultas al origen |
+| Mode | Catalog queries | Source queries |
 | --- | --- | --- |
 | ProvidedValues | 0 | 0 |
-| ProvidedRecord | 1 para todos los placeholders | 0 |
-| Database, una clave | 1 | 1 |
-| Database, lista | 1 | ceil(claves únicas / 500) |
-| Database, lista vacía | 0 | 0 |
+| ProvidedRecord | 1 for all placeholders | 0 |
+| Database, single key | 1 | 1 |
+| Database, list | 1 | ceil(unique keys / 500) |
+| Database, empty list | 0 | 0 |
 
-Sin campos dinámicos se omite la consulta al catálogo. Los lotes usan whereIn
-con bloques de hasta 500 claves para limitar parámetros. No hay caché global;
-los metadatos se preparan una sola vez por ejecución/lote. Las cifras excluyen
-la carga previa del formato y consultas añadidas por código del consumidor.
+Designs without dynamic fields skip the catalog query. Batches use whereIn with
+up to 500 keys per chunk to limit parameters. There is no global cache.
+Metadata is prepared once per call or batch. Counts exclude loading the format
+and queries added by application code.
 
-La resolución valida la estructura del diseño, pero no vuelve a consultar papel
-ni márgenes: la validación geométrica completa sigue en design()->validateFor()
-y en el guardado del formato. Revalidar explícitamente diseños si cambió su papel.
-Los resolvers aceptan Model & Contracts\PrintKitModel, incluidos sustitutos.
+Resolution checks the design structure without fetching paper or margins again.
+Full geometric validation takes place in `design()->validateFor($format)` and on
+format save. Explicitly revalidate designs after paper changes. Resolvers accept
+`Model & Contracts\PrintKitModel`, including custom implementations.
 
-### Transformers
+#### Exceptions and current limitations
 
-El contrato vive en `Contracts\FieldTransformer`; las clases se registran en
-configuración/código, nunca en PrintField ni en la base de datos.
+`Data\Exceptions` distinguishes UnknownDriver, UnknownSystem, UnknownCategory,
+InvalidRegistryConfiguration, PrintFieldNotFound, DuplicatePrintFieldDefinition,
+InvalidDataType, RecordNotFound, MissingProvidedValue, AssociatedFieldNotFound,
+TransformerNotFound and InvalidResolvedValue. Connection and SQL engine errors
+retain their Laravel exceptions. Transformer errors propagate to the caller.
 
-```php
-use Ahinest\LaravelPrintKit\Contracts\FieldTransformer;
-use Ahinest\LaravelPrintKit\Contracts\PrintKitModel;
-use Ahinest\LaravelPrintKit\Data\ResolutionContext;
-use Illuminate\Database\Eloquent\Model;
+The package does not implement tenant filters, JOINs, SQL formulas, HTTP
+authorization, persistent caching or distributed transactions between catalog
+and source. Rendering is a separate step. Batch results stay in memory.
+Transformers should be deterministic and leave records unchanged. The package
+cannot prevent side effects in application-supplied code.
 
-final class FullNameTransformer implements FieldTransformer
-{
-    public function transform(
-        mixed $value,
-        mixed $record,
-        Model&PrintKitModel $field,
-        ResolutionContext $context,
-    ): mixed {
-        $accessor = app(\Ahinest\LaravelPrintKit\Data\RecordAccessor::class);
-        return $value.' - '.$accessor->get($record, 'marca');
-    }
-}
-```
+### HTML rendering and preview
 
-El transformer recibe el valor de associated_field, el registro completo original,
-una copia de la definición y ResolutionContext inmutable con driver, system,
-category, mode y key nullable. ResolutionMode distingue los tres modos.
-ProvidedValues no invoca transformers. En C/N/D/D,n son opcionales y se ejecutan
-antes de formatear. En T son obligatorios y pueden recibir/devolver NULL.
+The pipeline separates `resolve → ResolvedLabel → render → RenderedDocument`.
+Renderers never query PrintField, drivers or records, or run transformers or
+DataTypeFormatter. The package publishes no Blade views.
 
-```php
-// En config/print-kit.php: nombres de clases compatibles con config:cache.
-'transformers' => [
-    'drivers' => [
-        'inventory' => ['INV' => ['ET' => ['DESCRIPTION' => FullNameTransformer::class]]],
-    ],
-    'systems' => [
-        'INV' => ['*' => ['DESCRIPTION' => FullNameTransformer::class]],
-    ],
-],
-```
+#### Using one format and one label
 
-```php
-use Ahinest\LaravelPrintKit\Data\FieldTransformerRegistry;
-
-app(FieldTransformerRegistry::class)->register(
-    system: 'INV',
-    category: 'ET',
-    placeholder: 'DESCRIPTION',
-    transformer: FullNameTransformer::class,
-    driver: 'inventory', // Omitir o usar NULL para un transformer genérico.
-);
-```
-
-El registro programático también acepta instancias del contrato. Las clases se
-resuelven con el contenedor, permitiendo inyección de dependencias. Registrar
-durante el arranque de la aplicación; el registry es singleton.
-
-Precedencia: (1) driver + system + categoría exacta, (2) driver + system + *,
-(3) system + categoría exacta, (4) system + *. En cada nivel se exige placeholder
-exacto. El registro programático sustituye la configuración del mismo nivel;
-no altera la prioridad entre niveles. Driver y system no admiten *.
-
-### Excepciones y límites actuales
-
-Las excepciones de `Data\Exceptions` distinguen UnknownDriver, UnknownSystem,
-UnknownCategory, InvalidRegistryConfiguration, PrintFieldNotFound,
-DuplicatePrintFieldDefinition, InvalidDataType, RecordNotFound,
-MissingProvidedValue, AssociatedFieldNotFound, TransformerNotFound e
-InvalidResolvedValue. Errores de conexión o del motor SQL conservan las
-excepciones de Laravel; errores del código transformer se propagan al consumidor.
-
-No se implementan filtros multiempresa, JOIN, fórmulas SQL, autorización HTTP,
-caché persistente ni transacciones distribuidas entre catálogo y origen.
-El renderizado es una etapa separada. Los resultados del lote permanecen en memoria. Los transformers
-deben ser deterministas y no modificar registros; el paquete no puede impedir
-efectos secundarios de código registrado por el consumidor.
-
-
-
-## Renderizado HTML y preview
-
-El pipeline separa `resolve → ResolvedLabel → render → RenderedDocument`.
-Los renderers nunca consultan PrintField, drivers o registros, ni ejecutan
-transformers o DataTypeFormatter. No se publican vistas Blade.
-
-### Uso con un formato y una etiqueta
+This example uses the `PRODUCT_LABEL` format and product `P001` from the resolution section.
 
 ```php
 use Ahinest\LaravelPrintKit\Data\LabelResolver;
@@ -775,13 +651,13 @@ $metadata = $document->toArray();
 // html, count, width, height, unit=cm, mediaType=text/html, charset=utf-8.
 ```
 
-También se puede resolver con valores finales o un registro proporcionado.
-RenderedLabel contiene html(), width/height efectivos, orientation y margins.
-RenderedLabel y RenderedDocument son inmutables y serializables como JSON.
-Los resultados se construyen desde objetos del paquete; no admiten HTML crudo
-como entrada. No se modifica ni persiste ResolvedLabel o PrintFormat.
+You can also resolve from final values or a supplied record.
+RenderedLabel provides html(), effective width and height, orientation and margins.
+RenderedLabel and RenderedDocument are immutable and JSON-serializable.
+They accept package objects as input and reject raw HTML.
+Rendering neither modifies nor persists ResolvedLabel or PrintFormat.
 
-### Colecciones
+#### Collections
 
 ```php
 $resolved = app(LabelResolver::class)->resolveByKeys(
@@ -790,19 +666,21 @@ $resolved = app(LabelResolver::class)->resolveByKeys(
     keys: ['P003', 'P001', 'P002', 'P001'],
 );
 $document = $service->renderCollection(format: $format, labels: $resolved);
-$html = $document->html(); // Cuatro etiquetas, en ese mismo orden.
+$html = $document->html(); // Four labels in the same order.
 ```
 
-El servicio prepara un único contexto físico para toda la colección. No expande
-PrintFormat.copies automáticamente: cada entrada recibida produce una etiqueta.
-Una colección vacía genera body vacío, count=0 y conserva la medida del contexto.
-No se garantiza que un navegador imprima cero hojas si se le solicita imprimir
-un documento vacío; no se invoca la impresión automáticamente.
+The service prepares a single physical context for the entire collection.
+Each input produces one label without automatically expanding PrintFormat.copies.
+An empty collection produces an empty body with count=0 and retains the context's
+dimensions. A browser might still print a sheet if asked to print an empty
+document. The package never initiates printing automatically.
 
-### Contexto explícito y render puro
+#### Explicit context and standalone rendering
 
-LabelRenderContext contiene el diseño esperado, sistema, categoría, dimensiones
-efectivas en Decimal, orientación y márgenes canónicos en cm. No contiene Eloquent.
+LabelRenderContext contains the expected design, system, category, effective
+Decimal dimensions, orientation and canonical margins in cm. It holds no Eloquent objects.
+
+Here `$resolvedLabel` is one resolved label and `$resolvedLabels` is a collection compatible with `$format`. The Eloquent alternative requires Laravel.
 
 ```php
 use Ahinest\LaravelPrintKit\Rendering\LabelRenderContext;
@@ -810,7 +688,7 @@ use Ahinest\LaravelPrintKit\Rendering\LabelRenderContextFactory;
 use Ahinest\LaravelPrintKit\Rendering\LabelHtmlRenderer;
 use Ahinest\LaravelPrintKit\Rendering\HtmlDocumentRenderer;
 
-// Con valores físicos explícitos: cero consultas, sin inicializar Laravel.
+// Explicit dimensions require no queries or Laravel bootstrap.
 $context = new LabelRenderContext(
     design: $resolvedLabel->design,
     paperWidth: '5',
@@ -823,9 +701,9 @@ $context = new LabelRenderContext(
 $fragment = (new LabelHtmlRenderer)->render($context, $resolvedLabel);
 $document = (new HtmlDocumentRenderer)->render($fragment);
 
-// Alternativa Eloquent: la fábrica prepara el contexto una sola vez.
+// With Eloquent, the factory prepares the context once.
 $context = app(LabelRenderContextFactory::class)->create($format);
-// Si ya se tiene el modelo de papel:
+// If the paper size model is already available, pass it explicitly.
 // $context = app(LabelRenderContextFactory::class)->create($format, $paper);
 
 $renderer = new LabelHtmlRenderer;
@@ -836,75 +714,74 @@ foreach ($resolvedLabels as $label) {
 $document = (new HtmlDocumentRenderer)->render($fragments, $context);
 ```
 
-La fábrica utiliza ModelResolver, modelos reemplazables, alias, scopes y conexión
-del paquete. Si no hay conexión explícita de papel, hereda la del formato.
-Reutiliza paperSize cargado o el papel explícito, comprobando clase configurada,
-contrato, id y conexión; en caso contrario consulta el papel una vez. No escribe
-ni carga relaciones de forma oculta sobre el formato recibido. Una relación
-cargada null o incompatible produce error; para recargarla el consumidor debe
-hacerlo explícitamente. Un papel cargado es una instantánea confiada: refrescar
-el modelo si cambió la base o los scopes.
+The factory uses ModelResolver, replaceable models, aliases, scopes and the
+package connection. A paper size with no explicit connection inherits the format's.
+The factory reuses a loaded paperSize relation or a supplied paper size after
+checking the configured class, contract, ID and connection. If neither is available,
+it queries the paper size once. It never writes to the supplied format or implicitly
+loads relations onto it. A loaded null or incompatible relation raises an error.
+Reload it explicitly. The factory trusts a loaded paper size as a snapshot.
+Refresh the model if the database or scopes change.
 
-LabelGeometry comparte las reglas físicas con LabelDesignValidator: dimensiones
-positivas, márgenes válidos y cajas dentro del área imprimible. No se duplica la
-validación del catálogo. El contexto valida la geometría y el renderer comprueba
-que diseño canónico, sistema y categoría coincidan con la etiqueta resuelta.
-Esto detecta diseños cambiados desde la resolución. ResolvedLabel no conserva
-el id del formato/papel de origen: dos formatos con idéntico diseño y contexto
-lógico son indistinguibles. El contexto físico explícito es la autoridad de render.
+LabelGeometry shares physical rules with LabelDesignValidator, including positive
+dimensions, valid margins and boxes within the printable area. It avoids repeating
+catalog validation. The context validates geometry. The renderer checks that the
+canonical design, system and category match the resolved label. This detects design
+changes since resolution. ResolvedLabel does not retain the original format or paper
+ID, so two formats with identical designs and logical contexts are indistinguishable.
+The explicit physical context governs rendering.
 
-### Medidas, orientación y márgenes
+#### Measurements, orientation and margins
 
-Geometría en **cm**, sin convertir a px, mm, dots o puntos PDF. Se conserva la
-representación Decimal de cuatro posiciones: left:0.2000cm, por ejemplo.
-Únicamente font_size usa **pt**, numérico positivo. V conserva las dimensiones
-del papel; H intercambia width/height. No se rotan los elementos.
+Geometry uses **cm** without conversion to px, mm, dots or PDF points. Decimal
+retains four decimal places, as in `left:0.2000cm`. Only font_size uses **pt**
+and requires a positive number. V preserves the paper dimensions and H swaps
+width and height. Elements do not rotate.
 
-Los márgenes son restricciones/metadatos. Las coordenadas x/y ya se miden desde
-la esquina del papel: left:0.2000cm sigue siendo 0.2 cm aunque margin.left sea
-0.2. No se añade padding o desplazamiento por esos márgenes.
-El contenedor tiene position:relative, tamaño físico efectivo y overflow:hidden.
-Cada elemento es una caja position:absolute y usa box-sizing:border-box.
+Margins act as constraints and metadata. Coordinates already start at the paper
+corner, so `left:0.2000cm` stays at 0.2 cm even when margin.left is 0.2.
+Margins add no padding or offset. The container uses `position:relative`, the
+effective physical size and `overflow:hidden`. Each element is a
+`position:absolute` box with `box-sizing:border-box`.
 
-### Defaults visuales y contenido
+#### Visual defaults and content
 
-| Propiedad de render | Default |
+| Rendering property | Default |
 | --- | --- |
 | font-size | 10pt |
 | font-weight | normal |
 | text-align | left |
 | font-family | sans-serif |
 | line-height | 1.2 |
-| Alineación vertical | Arriba, flujo normal dentro de la caja |
+| Vertical alignment | Top, normal flow inside the box |
 | white-space | normal |
 | overflow-wrap / word-break | break-word / normal |
 | overflow | hidden |
 
-Los estilos conocidos del diseño sustituyen tamaño, peso y alineación.
-Los defaults se aplican al HTML, nunca al JSON persistido. No hay bordes,
-fondos, grids, sombras ni decoraciones de debugging. El contenido que excede
-la altura se recorta; palabras largas pueden partirse. No hay scroll,
-shrink-to-fit, auto font size, ellipsis ni alineación vertical configurable.
+Supported design styles override size, weight and alignment. Defaults apply only
+to the HTML and leave stored JSON unchanged. There are no borders, backgrounds,
+grids, shadows or debugging decorations. Content beyond the box height is clipped
+and long words may wrap. Scrolling, shrink-to-fit, automatic font sizing, ellipses
+and configurable vertical alignment are unavailable.
 
-El renderer conserva el texto y su formato numérico; solo normaliza para HTML.
-NULL produce caja vacía; boolean true produce "1", false produce "0".
-Esta regla se aplica a booleanos finales: si un formatter C produjo antes "",
-esa cadena sigue vacía. No se aplica lógica de negocio al renderizar.
+The renderer preserves text and numeric formatting, normalizing only for HTML.
+NULL leaves the box empty. Final booleans true and false produce "1" and "0".
+If the C formatter already returned "", the string stays empty.
+Rendering applies no business logic.
 
-Todos los textos y atributos dinámicos se escapan centralmente con HtmlEscaper,
-incluidos TextElement.text, valores finales e ids. Entidades ya escritas como
-"&lt;b&gt;" siguen siendo texto literal; no se consideran HTML confiable.
-No se admite style arbitrario ni atributos aportados por valores de datos.
-Se preserva UTF-8. El HTML conserva espacios y saltos en su texto; CSS
-white-space:normal los colapsa visualmente según el comportamiento normal del
-navegador, sin alterar el valor guardado o resuelto.
+HtmlEscaper centrally escapes all dynamic text and attributes, including
+TextElement.text, final values and IDs. Entities such as `"&lt;b&gt;"` remain
+literal text and receive no special trust. Data values cannot supply arbitrary
+styles or attributes. UTF-8 is preserved. HTML keeps spaces and line breaks
+in the text. The browser visually collapses them under `white-space:normal`
+without changing the stored or resolved value.
 
-### Documento, CSS de impresión y páginas
+#### Document, print CSS and pages
 
-El fragmento tiene clases estructurales print-kit-label y print-kit-element;
-los estilos necesarios, incluidos los geométricos, son inline. No requiere
-CSS externo, JavaScript o Blade ni una respuesta HTTP.
-El documento añade DOCTYPE, html/head/body y meta charset=utf-8.
+Fragments use the structural classes print-kit-label and print-kit-element.
+All required styles, including geometry, are inline. No external CSS, JavaScript,
+Blade or HTTP response is required. The document adds a DOCTYPE, html/head/body
+and a UTF-8 meta charset.
 
 ```html
 <!DOCTYPE html>
@@ -932,114 +809,327 @@ El documento añade DOCTYPE, html/head/body y meta charset=utf-8.
 </html>
 ```
 
-El ejemplo está simplificado; la salida real incluye los resets y defaults.
-@page usa dimensiones efectivas, sin depender de portrait/landscape, y margin:0
-para no duplicar márgenes. Se evita dividir una etiqueta entre páginas mediante
-break-inside/page-break-inside. Los saltos se aplican en impresión y la última
-etiqueta los desactiva para no forzar una hoja adicional.
-En pantalla las etiquetas se apilan con sus medidas físicas CSS, sin UI adicional.
+This example is simplified. Actual output includes resets and defaults.
+`@page` uses the effective dimensions independently of portrait or landscape
+settings, with `margin:0` to avoid double margins. The break-inside and
+page-break-inside rules keep each label together. Page breaks apply during
+printing. The last label disables them to avoid forcing an extra sheet.
+On screen, labels stack at their physical CSS sizes without additional UI.
 
-HtmlDocumentRenderer acepta RenderedLabel o una lista ordenada de esos objetos.
-Rechaza medidas efectivas distintas, HTML crudo y mapas no ordenados. Una lista
-vacía requiere LabelRenderContext explícito. No hay soporte de papeles mezclados.
-Las excepciones específicas son InvalidRenderContext, UnsupportedRenderCategory
-e IncompatibleRenderedLabels, en el namespace Rendering\\Exceptions.
+HtmlDocumentRenderer accepts a RenderedLabel or an ordered list of those objects.
+It rejects different effective dimensions, raw HTML and unordered maps.
+An empty list requires an explicit LabelRenderContext. Mixed paper sizes are
+unsupported. The specific exceptions are InvalidRenderContext,
+UnsupportedRenderCategory and IncompatibleRenderedLabels under `Rendering\Exceptions`.
 
-### Consultas y alcance
+#### Query counts and scope
 
-| Llamada | Papel | Catálogo de campos / origen / transformers |
+| Call | Paper queries | Field catalog / source / transformers |
 | --- | --- | --- |
-| Renderers puros con contexto | 0 | 0 |
-| Servicio con paperSize cargado | 0 | 0 |
-| Servicio sin papel cargado | 1 por llamada, también para toda una colección | 0 |
-| Fábrica con papel explícito | 0 | 0 |
+| Standalone renderers with context | 0 | 0 |
+| Service with paperSize loaded | 0 | 0 |
+| Service without loaded paper size | 1 per call, including a full collection | 0 |
+| Factory with explicit paper size | 0 | 0 |
 
-Las cifras excluyen carga previa de modelos y consultas de accessors/scopes
-personalizados del consumidor. No se introduce caché global.
-Se puede usar el renderer en comandos, jobs, tests y controllers.
+Counts exclude prior model loading and queries from custom accessors or scopes.
+There is no global cache. You can use the renderer in commands, jobs, tests and controllers.
 
-Los resets inline protegen la geometría y tipografía principal del fragmento,
-sin reset global del sitio. No constituyen aislamiento absoluto frente a CSS
-externo con !important u otras reglas del consumidor. Para controlar el documento
-completo, usar la salida de HtmlDocumentRenderer sin CSS adicional.
-Una política CSP del consumidor debe permitir los estilos inline del renderer.
+Inline resets protect the fragment's geometry and primary typography without
+resetting the entire site. External CSS with `!important` or other application
+rules can still override them. For full document control, use HtmlDocumentRenderer
+output without additional CSS. The application's CSP must allow inline renderer styles.
 
-El tamaño CSS solicitado no garantiza calibración física en cualquier navegador
-o impresora. Al imprimir, el consumidor debe usar papel correspondiente, escala
-100% y desactivar encabezados/pies y ajustes automáticos del navegador. El paquete
-no automatiza el diálogo de impresión ni verifica hardware o drivers.
-No se implementan diseñador, iframe/modal de UI, PDF, headless Chrome,
-impresión directa, códigos de barras, fuentes configurables ni gráficos.
+Requested CSS sizes cannot guarantee physical calibration across browsers and
+printers. Print on matching paper at 100% scale, with browser headers, footers
+and automatic adjustments disabled. The package does not automate the print dialog
+or check hardware or drivers. It has no designer, UI iframe or modal, PDF support,
+headless Chrome, direct printing, barcodes, configurable fonts or graphics.
 
-El ejemplo reproducible [examples/render-label.php](examples/render-label.php)
-genera un documento de tres etiquetas sin Laravel/DB:
+The reproducible [examples/render-label.php](examples/render-label.php) script
+generates a three-label document without Laravel or a database.
 
 ```bash
 php examples/render-label.php examples/label-preview.html
 ```
 
-La salida [examples/label-preview.html](examples/label-preview.html) muestra
-texto normal, HTML escapado y Unicode. No ejecuta scripts ni llama a print().
+The [examples/label-preview.html](examples/label-preview.html) output shows plain
+text, escaped HTML and Unicode. It runs no scripts and never calls print().
 
+### QR code fields
 
-## API backend del diseñador
+Each field occurrence selects its representation through `render_as`.
+The `PrintField` catalog, `DataType` and resolvers remain responsible for
+producing the final value. One placeholder can appear as both text and a QR code.
 
-La API está desactivada por defecto. Publicar o actualizar `config/print-kit.php`
-y habilitarla explícitamente, después de elegir los middleware del consumidor:
+```json
+{
+  "schema_version": 1,
+  "elements": [
+    {"id":"product-text","type":"field","field":"PRODUCT","x":0,"y":0,"width":4,"height":1},
+    {"id":"product-qr","type":"field","field":"PRODUCT","render_as":"qr","x":0,"y":1,"width":4,"height":2}
+  ]
+}
+```
+
+Only lowercase `text` and `qr` are valid. Omitting the property selects text.
+Canonical serialization omits `render_as: text` and retains `render_as: qr`.
+Existing designs need no migration. `TextElement` rejects this property.
+The immutable API supports `$qr = $field->withRenderAs('qr')` and
+`$text = $qr->withRenderAs('text')`. Inspect the representation with `renderAs()`.
+The `schema_version` stays unchanged.
+
+The renderer generates SVG in memory with BaconQrCode (`^2.0.8 || ^3.0.3`) and
+uses an `img` with `data:image/svg+xml;base64,...` and `alt=""`.
+It needs XMLWriter and iconv (required by BaconQrCode), without GD, Imagick,
+temporary files or external services. The package retains PHP `^8.1`.
+Version 2 support allows integration with applications that already require it.
+
+The code uses black on white, UTF-8, error correction level M and a four-module
+white quiet zone. It fits a centered square with side `min(width, height)`
+without stretching. Coordinates and dimensions remain in centimeters.
+Changing representation retains `style`. QR codes ignore typography.
+`style.font_size` remains a positive number in points (pt).
+
+Encoding uses the final `ResolvedLabel` value without `trim`, numeric coercion
+or a second transformation. It preserves `001-012`, `001234` and whitespace.
+For example, `D,2` encodes `125.50` after resolution.
+`null` and `''` leave the box empty. Zero generates a QR code.
+Booleans follow the text renderer's conversions, `true` → `1` and `false` → `0`.
+
+The SVG contains only library-generated geometry. Field content never enters
+the document as raw HTML or SVG. Values exceeding QR capacity or invalid UTF-8
+raise `QrCodeGenerationFailed` with the ID and placeholder, excluding the content
+and underlying exception. Previews return 422 with a safe message in
+`errors["format.fields"]`.
+
+Draft and saved previews use the same renderer as Database mode. QR codes add
+no queries. Manual values never query the source and repeated placeholders
+resolve once per record. `ProvidedValuesResolver` runs zero queries.
+`ProvidedRecordResolver` may read the internal catalog without querying the record source.
+
+Physical readability depends on size, data density, printer and scanner.
+Very small codes may be unreadable.
+
+Under a restrictive CSP, `img-src` must allow `data:` to display QR codes.
+Adjust that directive where the document is rendered and keep the global policy enabled.
+
+## Customization
+
+### Configurable tables, models and columns
+
+The configuration contains `models`, `tables`, `columns`, `defaults` and
+`database.connection`. The provider merges partial maps recursively.
+
+```php
+return [
+    'database' => ['connection' => null],
+    'tables' => ['fields' => 'campos_impresion'],
+    'columns' => [
+        'fields' => [
+            'placeholder' => 'comodin',
+            'display_name' => 'nombre',
+            'description' => 'descripcion',
+            'usable_in_detail' => 'en_detalle',
+        ],
+    ],
+];
+```
+
+The entities are fields/formats/paper_sizes. Their class keys are field/format/paper_size.
+Set configuration before creating models and keep the map unchanged for the
+lifetime of an instance.
+
+Set the storage connection globally or through `on()` / `setConnection()`.
+The data source driver is independent of this connection.
+Changing defaults affects models and leaves installed SQL defaults unchanged.
+The initial migrations retain their compatibility SQL defaults (`mysql`, `INV`, `ET`).
+These values register neither connections nor systems. Direct SQL writes should
+provide driver and system explicitly. Models have no built-in application source
+or system. The three original migrations always create the default schema.
+Legacy tables must provide compatible columns, types, indexes and constraints.
+
+### Canonical builders
+
+`ColumnResolver` translates identifiers, `HasCanonicalColumns` hydrates canonical
+attributes and `CanonicalQueryBuilder` translates queries and writes.
+`CanonicalBuilder` applies casts to permitted bulk updates.
+Casts, fillable, hidden, accessors, dirty/original state and serialization remain canonical.
+
+Tests cover create/read/select/where/update/delete, get/first/value/pluck/cursor,
+nested filters, whereIn/whereNull/whereBetween/whereColumn/whereDate, ordering,
+aggregation, JSON, pagination and updateOrCreate. Renamed keys and timestamps,
+lazy and eager loading, association, whereHas and withCount are also supported.
+
+This example uses `PrintField` from `Ahinest\LaravelPrintKit\Models` and an existing catalog instance `$field` with the preceding aliases.
+
+```php
+PrintField::where('placeholder', 'DESCRIPTION')
+    ->update(['description' => 'Descripción ampliada']);
+
+$field->column('description'); // descripcion
+$field->toArray();             // description, using the canonical name
+```
+
+Configured names must be simple identifiers. SQL, duplicate mappings and collisions
+are rejected. Raw SQL, manual joins and table aliases require developer-supplied
+physical identifiers and bound values. The adapter does not parse arbitrary SQL
+or guarantee support for future macros.
+
+For portable LIKE queries across all branches, use `where('campo', 'like', $pattern)`.
+`whereLike()` uses the native API on Laravel 11, 12 and 13. On Laravel 10 it uses
+LIKE according to the collation and rejects caseSensitive=true. A single capability
+check prevents calling an unavailable method without branching on version numbers.
+
+The Eloquent builder rejects `increment`, `decrement`, their Each variants and
+`upsert`. Assign attributes and save, or use updateOrCreate. For concurrent writes,
+add transactions and locks in your application where appropriate.
+
+### Replacing models
+
+The default models are extensible. Subclasses inherit defaults and validation.
+The protected `$casts` property supports casts across all compatible branches,
+including Laravel 10.
+
+Resolve the configured class before querying it.
+
+```php
+$resolver = app(\Ahinest\LaravelPrintKit\Support\ModelResolver::class);
+$query = $resolver->make('field')->newQuery();
+```
+
+Changing configuration does not redirect direct PHP calls such as PrintField::create().
+Relationships and the validator use the resolver.
+
+A complete replacement must extend Eloquent Model and implement
+`Ahinest\LaravelPrintKit\Contracts\PrintKitModel` with printKitEntity() and column().
+The `HasCanonicalColumns` trait provides a reusable adapter.
+The replacement supplies casts, defaults, rules and save hooks. It can invoke
+LabelDesignValidator explicitly without extending PrintFormat.
+
+### Transformers
+
+The contract is `Contracts\FieldTransformer`. Register classes in configuration
+or code. Never store them in PrintField or the database.
+
+For this example, load `FullNameTransformer` through the application's autoloader and include the `marca` attribute in the source record.
+
+```php
+use Ahinest\LaravelPrintKit\Contracts\FieldTransformer;
+use Ahinest\LaravelPrintKit\Contracts\PrintKitModel;
+use Ahinest\LaravelPrintKit\Data\ResolutionContext;
+use Illuminate\Database\Eloquent\Model;
+
+final class FullNameTransformer implements FieldTransformer
+{
+    public function transform(
+        mixed $value,
+        mixed $record,
+        Model&PrintKitModel $field,
+        ResolutionContext $context,
+    ): mixed {
+        $accessor = app(\Ahinest\LaravelPrintKit\Data\RecordAccessor::class);
+        return $value.' - '.$accessor->get($record, 'marca');
+    }
+}
+```
+
+A transformer receives the associated_field value, the entire original record,
+a copy of the definition and an immutable ResolutionContext with driver, system,
+category, mode and a nullable key. ResolutionMode distinguishes the three modes.
+ProvidedValues never invokes transformers. For C, N, D and D,n, transformers are
+optional and run before formatting. T requires a transformer, which may receive
+and return NULL.
+
+```php
+// Use class names in config/print-kit.php for config:cache compatibility.
+'transformers' => [
+    'drivers' => [
+        'inventory' => ['INV' => ['ET' => ['DESCRIPTION' => FullNameTransformer::class]]],
+    ],
+    'systems' => [
+        'INV' => ['*' => ['DESCRIPTION' => FullNameTransformer::class]],
+    ],
+],
+```
+
+```php
+use Ahinest\LaravelPrintKit\Data\FieldTransformerRegistry;
+
+app(FieldTransformerRegistry::class)->register(
+    system: 'INV',
+    category: 'ET',
+    placeholder: 'DESCRIPTION',
+    transformer: FullNameTransformer::class,
+    driver: 'inventory', // Omit or pass NULL for a generic transformer.
+);
+```
+
+Programmatic registration also accepts contract instances. The container resolves
+classes, allowing dependency injection. Register them at application startup.
+The registry is a singleton.
+
+Lookup proceeds from (1) driver + system + exact category to (2) driver + system + `*`, (3) system + exact category and (4) system + `*`. Each level requires an exact
+placeholder. Programmatic registration overrides configuration at the same level
+and leaves precedence between levels unchanged. Neither driver nor system accepts `*`.
+
+## Designer HTTP API
+
+The API is disabled by default. Publish or update `config/print-kit.php`.
+Choose the application's middleware before explicitly enabling the API.
 
 ```php
 'api' => [
     'enabled' => true,
     'prefix' => 'print-kit',
-    'middleware' => ['api'], // Añadir aquí autenticación, autorización y throttle del consumidor.
+    'middleware' => ['api'], // Add application authentication, authorization and rate limiting here.
     'per_page' => 25,
     'max_per_page' => 100,
 ],
 ```
 
-`api` no implica autenticación. No se requiere Sanctum, Spatie ni una sesión.
-Se puede usar un prefijo como `internal/labels` y sustituir la lista completa de
-middleware, incluso por `[]`. El prefijo no añade `/api` automáticamente.
-La aplicación controla permisos, CORS, CSRF, límites de solicitudes y CSP.
-Con middleware de sesión/web se aplicarán sus requisitos de CSRF.
-Tras cambiar la configuración, reconstruir los caches de config/rutas del consumidor.
-Desactivar `enabled` evita registrar rutas; también hay una comprobación en ejecución
-que devuelve 404 si se conservó un cache de rutas creado con la API habilitada.
-No se publican controllers ni se ejecutan migraciones automáticamente.
+The `api` middleware does not provide authentication by itself. Sanctum, Spatie
+and sessions are optional. A prefix such as `internal/labels` is valid. You can
+replace the entire middleware list, even with `[]`. The prefix never adds `/api`
+automatically. The application controls permissions, CORS, CSRF, rate limits and CSP.
+Session/web middleware enforces its own CSRF requirements.
+Rebuild the application's configuration and route caches after configuration changes.
+Turning off `enabled` prevents route registration. A runtime check also returns
+404 if an old route cache still contains the enabled API.
+The package neither publishes controllers nor runs migrations automatically.
 
-### Rutas y respuestas
+### Routes and responses
 
-Las rutas tienen el prefijo configurado. Los nombres siguientes llevan `print-kit.`:
+Routes use the configured prefix. Add `print-kit.` to each name below.
 
-| Método | Ruta predeterminada | Nombre | Éxito |
+| Method | Default route | Name | Success |
 | --- | --- | --- | --- |
-| GET | `/print-kit/formats` | `formats.index` | 200 JSON paginado |
-| POST | `/print-kit/formats` | `formats.store` | 201 JSON detalle |
-| GET | `/print-kit/formats/{format}` | `formats.show` | 200 JSON detalle |
-| PUT | `/print-kit/formats/{format}` | `formats.update` | 200 JSON detalle |
-| DELETE | `/print-kit/formats/{format}` | `formats.destroy` | 204 sin cuerpo |
+| GET | `/print-kit/formats` | `formats.index` | 200 paginated JSON |
+| POST | `/print-kit/formats` | `formats.store` | 201 JSON detail |
+| GET | `/print-kit/formats/{format}` | `formats.show` | 200 JSON detail |
+| PUT | `/print-kit/formats/{format}` | `formats.update` | 200 JSON detail |
+| DELETE | `/print-kit/formats/{format}` | `formats.destroy` | 204 empty body |
 | GET | `/print-kit/options/drivers` | `options.drivers` | 200 JSON |
 | GET | `/print-kit/options/systems` | `options.systems` | 200 JSON |
 | GET | `/print-kit/options/categories` | `options.categories` | 200 JSON |
 | GET | `/print-kit/options/paper-sizes` | `options.paper-sizes` | 200 JSON |
 | GET | `/print-kit/options/fields` | `options.fields` | 200 JSON |
 | POST | `/print-kit/design/validate` | `design.validate` | 200 `{"valid":true}` |
-| POST | `/print-kit/preview` | `preview` | 200 HTML completo |
-| POST | `/print-kit/formats/{format}/preview` | `formats.preview` | 200 HTML completo |
+| POST | `/print-kit/preview` | `preview` | 200 full HTML |
+| POST | `/print-kit/formats/{format}/preview` | `formats.preview` | 200 full HTML |
 
-Los cuerpos POST/PUT requieren `Content-Type: application/json` y un objeto JSON.
-Los recursos y opciones usan `{"data": ...}`; los listados paginados incluyen
-`data`, `links` y `meta` de Laravel. Los ejemplos curl asumen que la aplicación
-ya configuró el acceso; añadir las cabeceras de autenticación que correspondan.
+POST and PUT require `Content-Type: application/json` and a JSON object.
+Resources and options use `{"data": ...}`. Paginated lists include Laravel's
+`data`, `links` and `meta`. The curl examples assume that application access is
+configured. Add the appropriate authentication headers.
 
-### CRUD, filtros y paginación
+### CRUD, filters and pagination
 
-El listado permite `system`, `category=ET`, `disabled=0|1`, `search`, `page` y
-`per_page` (1–100 por defecto). Incluye formatos deshabilitados si no se filtran.
-Ordena por id ascendente; `search` busca en code/name con LIKE y bindings.
-Los caracteres `%` y `_` conservan su significado de comodines SQL.
-No admite un lenguaje genérico de consultas. Los parámetros GET no reconocidos
-se ignoran. El tamaño configurado por defecto se limita al máximo configurado.
+The list accepts `system`, `category=ET`, `disabled=0|1`, `search`, `page` and
+`per_page` (1–100 by default). It includes disabled formats unless filtered.
+Results are ordered by ascending ID. `search` matches code/name with LIKE and
+bound parameters. The `%` and `_` characters retain their SQL wildcard meanings.
+There is no generic query language. Unknown GET parameters are ignored.
+The configured maximum caps the default page size.
 
 ```bash
 curl --get 'https://app.example/print-kit/formats' \
@@ -1049,17 +1139,17 @@ curl --get 'https://app.example/print-kit/formats' \
   --data-urlencode 'per_page=25' --data-urlencode 'page=1'
 ```
 
-Cada resumen devuelve id, code, name, copies, preview, printer, paper_size_id,
+Each summary returns id, code, name, copies, preview, printer, paper_size_id,
 orientation, system, category, version, margins, use_default_printer, disabled,
-parameters, created_at y updated_at. No selecciona `detail` ni carga papeles.
-Show/create/update agregan `detail`, `paper_size` (id, name, description, width,
-height) y `designer` (`schema_version: 1`, `geometry_unit: cm`, `font_size_unit: pt`).
-`version` es la versión del formato, distinta de `detail.schema_version`.
-La API no permite escribir id/version/timestamps ni incrementa version al editar.
+parameters, created_at and updated_at. Listing formats skips `detail` and paper loading.
+Show, create and update add `detail`, `paper_size` (id, name, description, width,
+height) and `designer` (`schema_version: 1`, `geometry_unit: cm`, `font_size_unit: pt`).
+`version` tracks the format independently of `detail.schema_version`.
+The API disallows writes to id, version and timestamps. Editing leaves version unchanged.
 
-Guardar como `format.json` este ejemplo, sustituyendo paper_size_id por un papel
-existente de 5 × 3 cm o mayor. El catálogo debe tener DESCRIPTION habilitado para
-INV/ET (o wildcard) en al menos un driver:
+Save this example as `format.json`, replacing paper_size_id with an existing paper
+size of 5 × 3 cm or larger. The catalog must enable DESCRIPTION for INV/ET
+(or the wildcard) on at least one driver.
 
 ```json
 {
@@ -1087,6 +1177,8 @@ INV/ET (o wildcard) en al menos un driver:
 }
 ```
 
+Use a test application and an unused code. Replace `1` in the routes with the ID returned on creation. Run DELETE only after previewing the saved format.
+
 ```bash
 curl -X POST 'https://app.example/print-kit/formats' \
   -H 'Content-Type: application/json' -H 'Accept: application/json' \
@@ -1098,25 +1190,24 @@ curl -X PUT 'https://app.example/print-kit/formats/1' \
 curl -X DELETE 'https://app.example/print-kit/formats/1' -H 'Accept: application/json'
 ```
 
-Crear requiere code/name no vacíos y paper_size_id. El resto usa defaults
-configurados; detail puede omitirse al crear para usar el diseño vacío inicial.
-PUT admite cambios parciales del mismo conjunto editable. Un objeto enviado en
-detail, margins o parameters sustituye ese atributo completo; no es un JSON Patch.
-Siempre se valida el diseño final y se guarda la instancia Eloquent. El borrado
-no elimina el papel y no depende de disabled. No se añaden soft deletes.
-Code es único en la tabla configurada, ignorando el propio id al actualizar.
-La comprobación de unicidad omite scopes para coincidir con el índice global;
-las lecturas, opciones y búsquedas para editar/borrar sí respetan scopes.
-Mantener el índice único en esquemas existentes para cubrir escrituras concurrentes.
+Creation requires nonempty code and name plus paper_size_id. Other attributes
+use configured defaults. Omit detail on creation to use the initial empty design.
+PUT accepts partial updates to the same editable attributes. Supplying an object for
+detail, margins or parameters replaces the entire attribute. JSON Patch is unsupported.
+The final design is always validated and saved through the Eloquent instance.
+Deletion keeps the paper size regardless of disabled. The package adds no soft deletes.
+Code must be unique in the configured table, excluding the current ID during updates.
+Uniqueness checks bypass scopes to match the global index. Reads, options and
+lookups for editing or deletion respect scopes. Keep the unique index in existing
+schemas to protect concurrent writes.
 
-`parameters` acepta un objeto/array JSON o null, sin interpretar su contenido.
-Se administran printer/use_default_printer, sin consultar impresoras instaladas.
-Un papel inactivo se oculta en las opciones normales, pero puede seguir usándose
-en un formato existente o indicado explícitamente. Solo se admite category=ET.
-Las dimensiones, posiciones y márgenes están en cm; `style.font_size` es un
-número finito mayor que cero en **pt**, excepción tipográfica explícita.
+`parameters` accepts a JSON object, array or null without interpreting the contents.
+The API manages printer and use_default_printer without querying installed printers.
+Normal options hide inactive paper sizes. Existing formats and explicit selections
+may still use them. Only category=ET is supported. Dimensions, positions and margins
+use cm. The typographic exception `style.font_size` is a finite positive number in **pt**.
 
-### Catálogos del diseñador
+### Designer catalogs
 
 ```bash
 curl 'https://app.example/print-kit/options/drivers'
@@ -1126,26 +1217,26 @@ curl 'https://app.example/print-kit/options/paper-sizes?include_inactive=1'
 curl 'https://app.example/print-kit/options/fields?driver=inventory&system=INV&category=ET'
 ```
 
-Drivers/categories devuelven value, label, description; systems agrega categories.
-No exponen tabla/clave física. Categories no incluye `*`; puede contener categorías
-registradas por el consumidor, aunque el diseñador actual solo admite ET.
-Paper sizes devuelve value, label, description, width y height (cadenas a cuatro
-decimales), activos por defecto; `include_inactive=1` incluye los demás.
-Fields requiere driver/system/category y devuelve value=placeholder, label=display_name,
-description y data_type. La categoría exacta gana sobre `*`; después se excluyen
-campos no utilizables. Un exacto no utilizable oculta su wildcard utilizable.
-No se expone associated_field ni se repiten placeholders.
+Drivers and categories return value, label and description. Systems also return
+categories. Physical table and key names stay private. Categories exclude `*` and
+may include application-defined categories, although the designer currently supports
+only ET. Paper sizes return value, label, description, width and height (four-decimal
+strings). Only active sizes appear by default. Use `include_inactive=1` to include the rest.
+Fields require driver/system/category and return value=placeholder, label=display_name,
+description and data_type. Exact categories take precedence over `*` before unusable
+fields are filtered out. An unusable exact match hides a usable wildcard.
+The response omits associated_field and never repeats placeholders.
 
-Todas las opciones van bajo `data`, ordenadas por label en minúsculas Unicode
-y, en empate, por value convertido a cadena. Es un orden binario estable,
-independiente de la inserción; no es una colación lingüística del navegador.
-No hay cache de catálogos.
+All options appear under `data`, sorted by Unicode-lowercased label and then by
+value converted to a string. This stable binary order is independent of insertion
+order and browser locale. Catalogs are never cached.
 
-### Validación y preview de borradores
+### Draft validation and preview
 
-`POST /design/validate` recibe directamente los atributos de formato del ejemplo;
-code/name son opcionales y detail es obligatorio. Construye un modelo temporal
-configurado, aplica defaults y reutiliza LabelDesign/LabelDesignValidator, sin guardar.
+`POST /design/validate` takes the format attributes from the example directly.
+Code and name are optional. Detail is required. The action builds a temporary
+instance of the configured model, applies defaults and reuses LabelDesign and
+LabelDesignValidator without saving.
 
 ```bash
 curl -X POST 'https://app.example/print-kit/design/validate' \
@@ -1153,8 +1244,8 @@ curl -X POST 'https://app.example/print-kit/design/validate' \
   --data-binary @format.json
 ```
 
-Un diseño válido responde `{"valid":true}`. Para preview, guardar en `preview.json`
-un objeto con este contrato (format contiene el mismo diseño completo):
+A valid design returns `{"valid":true}`. For a preview, save the following object
+as `preview.json`. The format property contains the complete draft design.
 
 ```json
 {
@@ -1185,36 +1276,35 @@ curl -X POST 'https://app.example/print-kit/formats/1/preview' \
   --data '{"values":{"DESCRIPTION":"Martillo profesional"}}' --output saved-preview.html
 ```
 
-Ambos previews comparten el pipeline: papel → validación de diseño/catálogo →
-ProvidedValuesResolver → contexto → LabelHtmlRenderer → HtmlDocumentRenderer.
-Se devuelve HTML completo inline con `Content-Type: text/html; charset=UTF-8`,
-sin Content-Disposition attachment. No se persisten borradores ni se modifican
-formatos guardados. Incluso con copies=5 se genera una sola representación.
+Both previews follow the same sequence, from paper size through design and catalog
+validation, ProvidedValuesResolver, context, LabelHtmlRenderer and HtmlDocumentRenderer.
+They return a full inline document with `Content-Type: text/html; charset=UTF-8`
+and no attachment Content-Disposition. Drafts are never persisted and saved formats
+remain unchanged. Even copies=5 produces one representation.
 
-Values son valores **finales**, escalares finitos/texto UTF-8/null. No se aplica
-formatter ni transformer y no se consulta el origen. Un placeholder faltante
-produce 422 en `values.PLACEHOLDER`; null es válido y produce texto vacío.
-El validador lee el JSON original para conservar espacios, cadenas vacías y
-cadenas decimales frente a TrimStrings/ConvertEmptyStringsToNull globales.
-No se admiten driver/key/record en preview ni se generan ejemplos automáticos.
-El campo values debe estar presente; usar `{}` o `[]` en diseños de solo texto.
+Values are **final** finite scalars, UTF-8 text or null. The preview skips formatters,
+transformers and source queries. A missing placeholder returns 422 at `values.PLACEHOLDER`.
+Null is valid and produces empty text. The validator reads the original JSON to
+preserve spaces, empty strings and decimal strings despite global TrimStrings and
+ConvertEmptyStringsToNull middleware. Preview rejects driver/key/record and generates
+no automatic sample values. The values field is required. Use `{}` or `[]` for text-only designs.
 
-Una aplicación frontend puede enviar JSON con fetch, comprobar el estado HTTP y
-usar el HTML exitoso como srcdoc o Blob en un iframe propio. Los errores siguen
-siendo JSON aunque se solicite HTML. El paquete no incorpora ese iframe ni la UI.
-El HTML usa estilos inline, escapa textos/valores y no contiene scripts ni print().
-El consumidor define una CSP compatible; el paquete no añade cabeceras CSP.
+A frontend can send JSON with fetch, check the HTTP status and use the returned HTML
+as srcdoc or a Blob in its own iframe. Errors remain JSON even when requesting HTML.
+The package provides neither that iframe nor a user interface. HTML uses inline styles,
+escapes text and values and contains no scripts or print() calls.
+The application sets a compatible CSP. The package adds no CSP headers.
 
-### Errores, extensibilidad y consultas
+### Errors, extensibility and query counts
 
-| Estado | Caso |
+| Status | Condition |
 | --- | --- |
-| 404 | Formato o papel inexistente/incompatible |
-| 422 | Datos, filtros, diseño, unicidad o valores inválidos |
-| 415 | POST/PUT sin un Content-Type JSON |
-| 500 | Fallo inesperado de una acción, registrado y con mensaje público genérico |
+| 404 | Missing or incompatible format or paper size |
+| 422 | Invalid data, filters, design, uniqueness or values |
+| 415 | POST/PUT without a JSON Content-Type |
+| 500 | Unexpected action failure, logged and returned with a generic public message |
 
-Ejemplo de validación geométrica:
+A geometric validation failure can produce the following response.
 
 ```json
 {
@@ -1223,119 +1313,60 @@ Ejemplo de validación geométrica:
 }
 ```
 
-En preview de borrador las rutas del diseño llevan `format.`, por ejemplo
-`format.detail.elements.0.x`. Las acciones no exponen traces ni SQL incluso con
-debug activado. ApiController delimita la traducción de errores al paquete;
-no modifica el exception handler global ni las respuestas de otras rutas.
-La aplicación mantiene el manejo de sus middleware de autenticación/autorización.
+Draft preview prefixes design paths with `format.`, as in `format.detail.elements.0.x`.
+Actions hide stack traces and SQL even when debugging is enabled.
+ApiController limits error translation to the package without modifying the global
+exception handler or other routes' responses. The application retains control over
+its authentication and authorization middleware.
 
-FormatManager obtiene modelos mediante ModelResolver. No hay route binding a
-PrintFormat ni nombres físicos de tablas/columnas en los controllers. Se respetan
-modelos independientes que implementen el contrato, builders canónicos, alias,
-scopes y conexión de almacenamiento. Los sustitutos deben conservar los casts
-del contrato, incluidos detail/margins/parameters como arrays. PaperSizeResolver
-verifica modelo, clave y conexión y permite compartir el papel ya leído entre
-validación y render. Cambiar paper_size_id invalida una relación cargada anterior.
+FormatManager obtains models through ModelResolver. Controllers have no route binding
+to PrintFormat and contain no physical table or column names. Independent contract
+implementations, canonical builders, aliases, scopes and the storage connection are
+respected. Replacements must retain contract casts, including arrays for detail,
+margins and parameters. PaperSizeResolver verifies model, key and connection and
+shares the retrieved paper size between validation and rendering.
+Changing paper_size_id invalidates a previously loaded relation.
 
-Conteos medidos con los modelos predeterminados en SQLite, sin middleware propio:
+The following counts were measured with the default models on SQLite without custom middleware.
 
-| Operación | Consultas |
+| Operation | Queries |
 | --- | --- |
-| Opciones drivers/systems/categories | 0 |
-| Opciones paper sizes | 1 |
-| Opciones fields | 1 al catálogo |
-| Listado no vacío | 2: count + página, sin detail ni papeles |
-| Detalle de formato | 2: formato + papel |
-| Validar o previsualizar borrador con fields | 2: papel + catálogo |
-| Preview de borrador solo texto | 1: papel |
-| Preview guardado con fields | 3: formato + papel + catálogo |
-| FormatManager.preview con papel ya cargado y fields | 1: catálogo |
+| Driver, system or category options | 0 |
+| Paper size options | 1 |
+| Field options | 1 catalog query |
+| Nonempty list | 2 (count + page, without detail or paper sizes) |
+| Format detail | 2 (format + paper size) |
+| Validate or preview a draft with fields | 2 (paper size + catalog) |
+| Text-only draft preview | 1 (paper size) |
+| Saved preview with fields | 3 (format + paper size + catalog) |
+| FormatManager.preview with loaded paper size and fields | 1 (catalog) |
 
-Origen de datos: **0 consultas en todos los previews HTTP**. ProvidedValuesResolver
-agrega cero consultas. Crear/actualizar conserva las validaciones del modelo al
-guardar; sus comprobaciones pueden releer papel/catálogo. Los modelos y middleware
-del consumidor pueden añadir consultas propias.
+**All HTTP previews run zero source queries.** ProvidedValuesResolver adds zero
+queries. Create and update retain model validation on save, which may reread the
+paper size or catalog. Application models and middleware may add their own queries.
 
-## Seguridad y límites
+### HTTP catalog management
 
-driver y associated_field representan una conexión nombrada y un identificador
-de columna. DriverRegistry autoriza las conexiones disponibles para resolución.
-SystemRegistry valida tabla y clave; associated_field admite solo un identificador
-simple. Las consultas usan Query Builder y bindings, sin SQL raw. El consumidor
-debe aplicar sus propios permisos de usuario antes de invocar estos servicios.
+When the API is enabled, these routes share the configured prefix and middleware.
+The application must protect them with authentication and authorization.
+Examples use the default `/print-kit` prefix.
 
-No hay UI, secciones de reporte, canvas interactivo, drag/drop,
-permisos propios del paquete, PDF, impresión directa, códigos de barras,
-imágenes arbitrarias, figuras ni contenido HTML/SVG proporcionado por el usuario.
-El estilo persistido solo incluye tamaño, peso y alineación. No hay familia configurable, colores,
-rotaciones ni efectos tipográficos.
-
-Las migraciones usan Schema de Laravel sin SQL específico de un motor.
-La suite de integración utiliza SQLite; no se ejecutó contra MySQL,
-PostgreSQL ni SQL Server. No hay CHECK personalizados por motor.
-
-## Desarrollo y CI
-
-```bash
-composer install
-composer test
-composer format
-composer format:check
-composer validate --strict
-```
-
-El lock conserva un entorno de desarrollo Laravel 12/PHP 8.2.
-No determina las dependencias instaladas por las aplicaciones consumidoras.
-Para probar Laravel 13 con PHP 8.3 o superior en una copia de desarrollo:
-
-```bash
-composer update --with "orchestra/testbench:^11.0" --with "phpunit/phpunit:^12.5.8"
-composer check-platform-reqs
-composer test
-```
-
-En Windows puede invocarse el PHAR con PHP para evitar que cmd interprete
-los caracteres de las restricciones de versión.
-
-GitHub Actions ejecuta la tabla de [compatibilidad](#compatibilidad-e-instalación)
-con BaconQrCode 3. También ejecuta la suite completa con BaconQrCode `^2.0.8`
-en Laravel 12 con PHP 8.2 y Laravel 13 con PHP 8.3.
-Cada combinación valida Composer, comprueba los requisitos de plataforma,
-ejecuta PHPUnit y audita las dependencias.
-Pint se ejecuta en un trabajo separado con el lock de referencia. En PHP 8.1
-la CI retira Pint de la copia de pruebas porque las versiones que superan
-los controles de seguridad requieren al menos PHP 8.2.
-No hay análisis estático configurado.
-
-Para reproducir las pruebas de Laravel 10 y 11, use los pasos del
-[flujo de CI](.github/workflows/tests.yml) en una copia aislada. Las excepciones
-por avisos de seguridad se limitan a Laravel 10.50.5 y 11.57.2 en sus respectivos
-trabajos y a Carbon 2.73.0 en Laravel 10, que requiere Carbon 2.
-Laravel 12 y 13 se prueban sin excepciones. El paquete no cambia la política
-de seguridad de las aplicaciones consumidoras.
-
-## Administración de catálogos por HTTP
-
-Con la API habilitada, las siguientes rutas comparten el prefijo y middleware
-configurados. El consumidor debe protegerlas con su autenticación y autorización.
-Los ejemplos usan el prefijo predeterminado `/print-kit`.
-
-| Método | Ruta | Nombre (prefijo `print-kit.`) |
+| Method | Route | Name (`print-kit.` prefix) |
 | --- | --- | --- |
 | GET / POST | `/paper-sizes` | `paper-sizes.index` / `paper-sizes.store` |
 | GET / PUT / DELETE | `/paper-sizes/{paperSize}` | `paper-sizes.show` / `paper-sizes.update` / `paper-sizes.destroy` |
 | GET / POST | `/fields` | `fields.index` / `fields.store` |
 | GET / PUT | `/fields/{field}` | `fields.show` / `fields.update` |
 
-POST y PUT reciben un objeto JSON (`Content-Type: application/json`). Los campos
-desconocidos se rechazan con 422; PUT permite cambios parciales y valida el estado
-completo resultante. POST aplica los defaults configurados cuando se omiten.
-Las respuestas individuales usan `data`, creación devuelve 201, actualización
-200 y eliminación correcta 204. Los listados usan `data`, `links` y `meta`.
+POST and PUT take a JSON object (`Content-Type: application/json`).
+Unknown fields return 422. PUT allows partial changes and validates the complete
+resulting state. POST applies configured defaults for omitted values.
+Single resources use `data`. Creation returns 201, updates return 200 and successful
+deletions return 204. Lists use `data`, `links` and `meta`.
 
-### Tamaños de papel
+#### Paper sizes
 
-Ejemplo de POST `/print-kit/paper-sizes`:
+Use the following body for POST `/print-kit/paper-sizes`.
 
 ```json
 {
@@ -1347,26 +1378,25 @@ Ejemplo de POST `/print-kit/paper-sizes`:
 }
 ```
 
-`name` es obligatorio (máximo 255), `description` admite null. Ancho y alto
-se expresan en centímetros: rango 0.0001–999999.9999, hasta cuatro decimales.
-Se serializan como strings de cuatro decimales. `is_active` es booleano.
-La excepción tipográfica del diseño sigue siendo `style.font_size`: puntos
-tipográficos (pt), con valor numérico mayor que cero.
+`name` is required (maximum 255 characters) and `description` accepts null.
+Width and height range from 0.0001 to 999999.9999 centimeters with up to four
+decimal places. They serialize as four-decimal strings. `is_active` is boolean.
+The typographic exception `style.font_size` remains a positive number in points (pt).
 
-GET `/paper-sizes?search=Etiqueta&is_active=1&page=1&per_page=25` busca en nombre y
-descripción. El orden estable es nombre, id. La administración incluye activos e
-inactivos; `/options/paper-sizes` sigue entregando los activos salvo su opción
-explícita para incluir inactivos. Desactivar no invalida formatos existentes.
+GET `/paper-sizes?search=Etiqueta&is_active=1&page=1&per_page=25` searches names
+and descriptions. Results are stably sorted by name and ID. Management includes
+active and inactive sizes. `/options/paper-sizes` returns only active sizes unless
+explicitly asked to include inactive ones. Deactivation leaves existing formats valid.
 
-DELETE comprueba referencias de **todos** los formatos, incluso ocultos por scopes.
-Un papel usado devuelve 409 con mensaje visible, sin eliminarlo. La comprobación
-usa modelos/alias configurados, transacción y bloqueo del papel; una infracción
-de clave foránea concurrente también se traduce a 409. La integridad concurrente
-requiere conservar la FK del esquema, especialmente en modelos personalizados.
+DELETE checks references from **all** formats, including those hidden by scopes.
+A referenced size returns 409 with a visible message and remains in the catalog.
+The check uses configured models and aliases, a transaction and a lock on the paper
+size. Concurrent foreign key violations also map to 409. Preserve the schema's
+foreign key for concurrent integrity, especially with custom models.
 
-### Campos de impresión
+#### Print fields
 
-Ejemplo de POST `/print-kit/fields` (los códigos deben estar registrados):
+Use this body for POST `/print-kit/fields` after registering the codes.
 
 ```json
 {
@@ -1382,102 +1412,46 @@ Ejemplo de POST `/print-kit/fields` (los códigos deben estar registrados):
 }
 ```
 
-Se valida driver y sistema registrados; categoría registrada y habilitada para
-el sistema, o `*`. La combinación driver/sistema/categoría/placeholder es única:
-duplicados devuelven 422, excluyendo el propio id al editar y comprobando también
-registros ocultos. Se conserva literalmente la capitalización del placeholder.
-Un índice con collation insensible puede rechazar variantes que solo difieran
-en mayúsculas; el consumidor controla la collation física.
+Both driver and system must be registered. The category must be registered and
+enabled for the system, or `*`. The driver/system/category/placeholder combination
+must be unique. Duplicates return 422. The check excludes the current ID on updates
+and includes hidden records. Placeholder case is preserved exactly. A case-insensitive
+index may reject variants differing only in case. The application controls the
+physical collation.
 
-`placeholder` acepta un identificador de hasta 100 caracteres y
-`associated_field` uno simple de hasta 128, comenzando por letra o `_`; no acepta
-SQL, puntos, espacios ni expresiones. `display_name` es obligatorio, máximo 255;
-`description` admite null; `usable_in_detail` es booleano. `data_type` utiliza el
-parser existente: `C`, `N`, `D`, `D,n` (n de 0 a 18) o `T`.
+`placeholder` accepts an identifier up to 100 characters. `associated_field` takes
+a simple identifier up to 128 characters, starting with a letter or `_`.
+SQL, dots, spaces and expressions are invalid. `display_name` is required with a
+255-character limit. `description` accepts null. `usable_in_detail` is boolean.
+`data_type` uses the existing parser for `C`, `N`, `D`, `D,n` (n from 0 to 18) or `T`.
 
 GET `/fields?driver=sqlsrv&system=INV&category=ET&usable_in_detail=1&search=precio`
-filtra por valores exactos y busca en placeholder, nombre, descripción y campo
-asociado. Orden estable: driver, sistema, categoría, nombre, id. `category=*`
-selecciona los registros comodín; no ejecuta resolución de fallback.
+filters by exact values and searches placeholder, name, description and associated
+field. Stable ordering uses driver, system, category, name and ID.
+`category=*` selects wildcard records directly without fallback resolution.
 
-Ambos listados aceptan `page` y `per_page` (25 predeterminado, máximo 100, ambos
-configurables en `api`); páginas/límites inválidos devuelven 422. `search` admite
-hasta 255 caracteres y las consultas usan bindings.
+Both lists accept `page` and `per_page` (default 25, maximum 100, both configurable
+in `api`). Invalid page numbers or limits return 422. `search` accepts up to 255
+characters and queries use bound parameters.
 
-`/fields` es administrativo y expone `associated_field`. `/options/fields`
-conserva su proyección segura para el diseñador: no expone ese atributo y aplica
-precedencia exacta sobre comodín; un exacto no utilizable bloquea el comodín.
-**No existe DELETE de PrintField**: se edita `usable_in_detail` para controlar su
-disponibilidad. La administración solo consulta el catálogo interno; registrar
-o editar un campo de `sqlsrv` no abre la conexión de origen.
+The administrative `/fields` endpoint exposes `associated_field`.
+The designer's `/options/fields` projection hides that attribute and gives exact
+matches precedence over wildcards. An unusable exact match blocks the wildcard.
+**PrintField has no DELETE endpoint.** Edit `usable_in_detail` to control availability.
+Management queries only the internal catalog. Registering or editing a `sqlsrv`
+field never opens the source connection.
 
-## Campos representados como QR
+## Architecture
 
-Cada aparición de un campo decide su representación mediante `render_as`.
-El catálogo `PrintField`, `DataType` y los resolvers conservan su responsabilidad
-de obtener el valor final. Un mismo placeholder puede aparecer como texto y QR:
+`PrintKitServiceProvider` integrates the package with Laravel. Models persist catalogs and formats. `Design` validates the template, `Data` resolves its values and `Rendering` generates fragments and documents. The `Http` layer reuses these components.
 
-```json
-{
-  "schema_version": 1,
-  "elements": [
-    {"id":"product-text","type":"field","field":"PRODUCT","x":0,"y":0,"width":4,"height":1},
-    {"id":"product-qr","type":"field","field":"PRODUCT","render_as":"qr","x":0,"y":1,"width":4,"height":2}
-  ]
-}
-```
+### Public API and stability
 
-Los únicos valores admitidos son `text` y `qr`, en minúsculas. Omitir la
-propiedad equivale a texto. La serialización canónica omite `render_as: text` y
-conserva `render_as: qr`; los diseños anteriores no necesitan migración.
-`TextElement` no admite esta propiedad. La API inmutable permite
-`$qr = $field->withRenderAs('qr')` y `$text = $qr->withRenderAs('text')`;
-`renderAs()` permite consultar la representación. No cambia `schema_version`.
+The v1.x series follows SemVer for documented interfaces. The supported public
+contracts cover documented methods, signatures (including parameter names for
+named arguments), properties and result formats.
 
-El renderer genera SVG en memoria con BaconQrCode (`^2.0.8 || ^3.0.3`), mediante
-un `img` con `data:image/svg+xml;base64,...` y `alt=""`. Requiere XMLWriter e
-iconv (este último requerido por BaconQrCode), sin GD, Imagick, archivos
-temporales ni servicios externos. El paquete mantiene PHP `^8.1`; la rama 2
-permite integrarse con consumidores que ya la requieren.
-
-El QR usa negro sobre blanco, UTF-8, corrección M y margen blanco de cuatro
-módulos. Ocupa un cuadrado de lado `min(width, height)`, centrado dentro de la
-caja, sin estirarse. Coordenadas y dimensiones continúan en centímetros.
-`style` se conserva al cambiar de representación, pero el QR ignora la
-tipografía; `style.font_size` sigue siendo un número positivo en puntos (pt).
-
-Se codifica el valor final de `ResolvedLabel`: no se aplica `trim`, conversión
-numérica ni una segunda transformación. Así, `001-012`, `001234` y los espacios
-se conservan. `D,2` codifica, por ejemplo, `125.50` después de la resolución.
-`null` y `''` dejan la caja vacía; cero genera QR. Los booleanos usan la misma
-conversión que el renderer de texto: `true` → `1`, `false` → `0`.
-
-El SVG solo contiene la geometría generada por la librería. El contenido del
-campo nunca se inserta como HTML o SVG crudo. Un valor que excede la capacidad
-QR o no es UTF-8 genera `QrCodeGenerationFailed`, con id y placeholder pero sin
-contenido ni excepción interna. Los previews lo traducen a 422 con un mensaje
-seguro en `errors["format.fields"]`.
-
-Los previews de borrador y guardados usan el mismo renderer que el modo
-Database. El QR no agrega consultas: los valores manuales no consultan el
-origen, y placeholders repetidos se resuelven una sola vez por registro.
-`ProvidedValuesResolver` mantiene cero consultas; `ProvidedRecordResolver`
-puede leer el catálogo interno sin consultar el origen del registro.
-
-La escaneabilidad física depende del tamaño, densidad de datos, impresora y lector.
-No se garantiza la lectura de cualquier código diminuto.
-
-Con una CSP restrictiva, `img-src` debe permitir `data:` para mostrar los QR.
-Ajustar esa directiva donde se renderiza el documento, sin desactivar globalmente
-la política de seguridad.
-
-## API pública y estabilidad
-
-La serie v1.x sigue SemVer para las superficies documentadas. Se consideran
-contratos públicos soportados sus métodos documentados, firmas (incluidos nombres
-de parámetros para argumentos nombrados), propiedades y formatos de resultado:
-
-| Área | API pública soportada |
+| Area | Supported public API |
 | --- | --- |
 | Models | PrintField, PaperSize, PrintFormat |
 | Design | LabelDesign, FieldElement, TextElement, ElementStyle |
@@ -1487,25 +1461,93 @@ de parámetros para argumentos nombrados), propiedades y formatos de resultado:
 | Contracts | FieldTransformer, PrintKitModel |
 | Rendering | LabelRenderService, LabelHtmlRenderer, HtmlDocumentRenderer, RenderedLabel, RenderedDocument |
 
-También forman parte del contrato las claves de configuración documentadas,
-los tags `print-kit-config` y `print-kit-migrations`, schema JSON 1, unidades y
-rutas, nombres y respuestas HTTP documentadas cuando la API está habilitada.
+The contract also covers documented configuration keys, the `print-kit-config`
+and `print-kit-migrations` publication tags, JSON schema 1, units and the
+documented HTTP routes, names and responses when the API is enabled.
 
-La API avanzada documentada incluye Decimal, LabelDesignValidator,
+The documented advanced API includes Decimal, LabelDesignValidator,
 LabelRenderContext, LabelRenderContextFactory, PrintFieldResolver, DataType,
-DataTypeFormatter, QrCodeGenerator, ModelResolver y las excepciones de dominio
-indicadas en esta guía. Su uso requiere respetar las precondiciones documentadas;
-los detalles no documentados no constituyen una promesa de estabilidad.
+DataTypeFormatter, QrCodeGenerator, ModelResolver and the domain exceptions
+listed in this guide. Observe their documented preconditions. Undocumented
+details carry no stability guarantee.
 
-Controllers, FormRequests, API resources, managers HTTP y helpers internos no
-forman parte del contrato primario salvo documentación explícita. Entre esos
-detalles están FormatInput, ResolutionPlan, prepare()/resolvePrepared(),
-HtmlEscaper y los métodos auxiliares fragment()/layout(). Que un método sea
-público en PHP no lo convierte por sí solo en un punto de extensión soportado.
-Las excepciones documentadas y sus propiedades públicas permiten manejar errores;
-el texto literal de sus mensajes no es un identificador estable.
+Controllers, FormRequests, API resources, HTTP managers and internal helpers
+fall outside the primary contract unless explicitly documented. Examples include
+FormatInput, ResolutionPlan, prepare()/resolvePrepared(), HtmlEscaper and the
+fragment()/layout() helpers. PHP public visibility alone does not establish a
+supported extension point. Handle errors using documented exceptions and their
+public properties. Literal message text may change.
 
-PATCH corrige fallos sin romper contratos. MINOR añade opciones o representaciones
-compatibles. MAJOR cambia de forma incompatible schema, contratos, claves de
-configuración o rutas. Las nuevas propiedades opcionales de schema 1 requieren
-un parser que las soporte; un consumidor antiguo puede rechazarlas explícitamente.
+PATCH releases fix bugs while preserving contracts. MINOR releases add compatible
+options or representations. MAJOR releases introduce incompatible changes to
+schemas, contracts, configuration keys or routes. New optional schema 1 properties
+require a parser that supports them. Older consumers may reject them explicitly.
+
+## Testing
+
+From the repository root, use PHP 8.2 with the reference lock file. CI enables `mbstring`, `pdo_sqlite`, `iconv` and `xmlwriter`. PHPUnit and Orchestra Testbench use in-memory SQLite for integration tests. `composer format` edits code with Pint and `composer format:check` only checks style.
+
+```bash
+composer install
+composer test
+composer format
+composer format:check
+composer validate --strict
+```
+
+The lock file preserves a Laravel 12/PHP 8.2 development environment.
+Applications resolve their own dependencies independently.
+To test Laravel 13 with PHP 8.3 or later in a development copy, run the following commands.
+
+```bash
+composer update --with "orchestra/testbench:^11.0" --with "phpunit/phpunit:^12.5.8"
+composer check-platform-reqs
+composer test
+```
+
+On Windows, invoke the PHAR with PHP to prevent cmd from interpreting
+characters in version constraints.
+
+### Continuous integration
+
+GitHub Actions configures **15 test combinations** and a style job. The 13 combinations in the [compatibility table](#requirements-and-compatibility) use BaconQrCode `^3.0.3`. The remaining two run the complete suite with BaconQrCode `^2.0.8` on Laravel 12 with PHP 8.2 and Laravel 13 with PHP 8.3.
+
+Each combination runs `composer validate --strict`, `composer check-platform-reqs`, `composer test` and `composer audit`. The separate Pint job uses PHP 8.2 and the reference lock file.
+
+On PHP 8.1, CI removes Pint from the test checkout because versions that pass
+security checks require at least PHP 8.2. No static analysis is configured.
+
+To reproduce Laravel 10 and 11 tests, follow the [CI workflow](.github/workflows/tests.yml)
+in an isolated checkout. Security advisory exceptions apply only to Laravel
+10.50.5 and 11.57.2 in their respective jobs and to Carbon 2.73.0 on Laravel 10,
+which requires Carbon 2. Laravel 12 and 13 run without exceptions. The package
+leaves application security policies unchanged.
+
+Migrations use Laravel Schema without engine-specific SQL.
+The integration suite uses SQLite and has not been run against MySQL,
+PostgreSQL or SQL Server. There are no custom engine-specific CHECK constraints.
+
+## Security
+
+### Limits and permissions
+
+Consult the [repository security page](https://github.com/ahinest-labs/laravel-print-kit/security) for reporting options. Keep sensitive details out of public issues.
+
+The driver and associated_field attributes identify a named connection and
+a column, respectively. DriverRegistry allows specific connections for resolution.
+SystemRegistry validates the table and key. Only simple identifiers are valid
+for associated_field. Queries use Query Builder and bound parameters without raw SQL.
+The application must enforce user permissions before invoking these services.
+
+The package supplies no UI, report sections, interactive canvas, drag and drop,
+built-in permissions, PDF generation, direct printing, barcodes, arbitrary images,
+shapes or user-supplied HTML/SVG. Stored styles cover only size, weight and alignment.
+There are no configurable font families, colors, rotations or typographic effects.
+
+## Changelog
+
+[Release history](CHANGELOG.md)
+
+## License
+
+[MIT](LICENSE)

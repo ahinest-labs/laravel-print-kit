@@ -1,34 +1,39 @@
-# Changelog
+# Laravel Print Kit — Changelog
 
-## [1.1.0] - 2026-12-17
+[English](CHANGELOG.md) | [Español](CHANGELOG.es.md)
 
-### Compatibilidad
-
-- Soporte para Laravel 13 con PHP 8.3 o superior, Testbench 11 y PHPUnit `^12.5.8`.
-- Se mantiene la compatibilidad con Laravel 10.48+, 11 y 12, PHP desde 8.1 según el framework y BaconQrCode 2 y 3.
-- La CI incorpora PHP 8.5 en Laravel 12 y 13 y prueba ambas ramas de BaconQrCode en estos frameworks.
-
-## [1.0.0] - 2026-10-10
+## 1.1.0 - 2026-12-17
 
 ### Added
 
-- Diseño y validación de etiquetas con campos y textos.
-- Catálogos configurables de formatos, papeles y campos.
-- Resolución desde valores, registros proporcionados y bases de datos, con transformers y procesamiento por lotes.
-- Renderizado HTML para preview e impresión desde navegador.
-- Representación QR de campos mediante SVG.
-- API HTTP opcional para formatos, catálogos, validación y preview.
+- Added Laravel 13 support with PHP 8.3 or later, Testbench 11 and PHPUnit `^12.5.8`.
 
-### Compatibility
+### Changed
 
-- PHP 8.1+ dentro de la rama 8, según los requisitos de cada versión compatible del framework.
-- Laravel 10.48+, 11 y 12.
-- BaconQrCode 2 y 3.
+- Extended CI to PHP 8.5 on Laravel 12 and 13 and tested both BaconQrCode branches on these frameworks.
+- Retained support for Laravel 10.48+, 11 and 12, PHP 8.1 or later within PHP 8 according to framework requirements, and BaconQrCode 2 and 3.
 
-### Notes
+## 1.0.0 - 2026-10-10
 
-- Geometría en centímetros y tipografía en puntos.
-- API deshabilitada por defecto.
-- Autenticación y autorización administradas por el consumidor.
-- Las copias no se expanden automáticamente en el renderer.
-- No incluye interfaz visual, PDF ni impresión directa.
+### Added
+
+- Introduced label design and validation with fields and literal text.
+- Added configurable catalogs for formats, paper sizes and fields.
+- Added data resolution from final values, supplied records and databases, with transformers and batch processing.
+- Added HTML rendering for browser previews and printing.
+- Added SVG QR codes as a field representation.
+- Added an optional HTTP API for formats, catalogs, validation and previews.
+
+#### Compatibility
+
+- PHP 8.1 or later within PHP 8, subject to the requirements of each supported framework version.
+- Laravel 10.48+, 11 and 12.
+- BaconQrCode 2 and 3.
+
+#### Usage notes
+
+- Geometry uses centimeters and typography uses points.
+- The API is disabled by default.
+- The application manages authentication and authorization.
+- The renderer does not expand copies automatically.
+- The package does not include a visual interface, PDF generation or direct printing.
