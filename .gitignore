@@ -2,3 +2,4 @@
 /.phpunit.cache/
 /testbench.yaml
 /.compat/
+/AGENTS.md
