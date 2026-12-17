@@ -8,20 +8,22 @@ No incluye interfaz visual, PDF ni impresión directa.
 
 ## Compatibilidad e instalación
 
-| Framework admitido | PHP compatible del framework | Testbench | PHPUnit |
+| Framework admitido | PHP en CI | Testbench | PHPUnit en CI |
 | --- | --- | --- | --- |
 | Laravel 10.48 o posterior de la rama 10 | 8.1, 8.2, 8.3 | 8 | 10.5 |
-| Laravel 11 | 8.2, 8.3, 8.4 | 9 | 10.5 o 11.5 |
-| Laravel 12 | 8.2, 8.3, 8.4 | 10 | 11.5 |
+| Laravel 11 | 8.2, 8.3, 8.4 | 9 | 11.5 |
+| Laravel 12 | 8.2, 8.3, 8.4, 8.5 | 10 | 11.5 |
+| Laravel 13 | 8.3, 8.4, 8.5 | 11 | `^12.5.8` |
 
-Composer exige PHP `^8.1` e Illuminate `^10.48 || ^11.0 || ^12.0`.
-Laravel 11/12 exigen PHP ≥ 8.2 mediante sus propias dependencias.
+Composer exige PHP `^8.1` e Illuminate `^10.48 || ^11.0 || ^12.0 || ^13.0`.
+Laravel 11 y 12 requieren PHP 8.2 como mínimo. Laravel 13 requiere PHP 8.3 o superior.
 No se fija `config.platform.php`. El formatter usa `brick/math ^0.12 || ^0.13 || ^0.14`
 como dependencia directa para preservar la precisión de cadenas decimales.
+Laravel 13 y el paquete admiten en común Brick Math `^0.14.2`.
 
 El mínimo Laravel 10.48 permite las consultas JSON utilizadas con SQLite.
 
-Los rangos PHP se contrastaron con las [notas oficiales de Laravel](https://laravel.com/docs/12.x/releases)
+Los rangos PHP se contrastaron con las [notas oficiales de Laravel](https://laravel.com/docs/13.x/releases)
 y la [tabla de Testbench](https://packages.tools/testbench#version-compatibility).
 La compatibilidad técnica del paquete no prolonga el mantenimiento de cada framework.
 Cada aplicación debe mantener su framework actualizado con los parches de seguridad
@@ -391,8 +393,8 @@ mapas duplicados ni colisiones. SQL raw, joins manuales y alias de tablas requie
 identificadores físicos escritos por el desarrollador y valores enlazados.
 El adaptador no analiza SQL arbitrario ni garantiza macros futuras.
 
-Para LIKE portable entre las tres ramas, usar `where('campo', 'like', $pattern)`.
-`whereLike()` conserva la API nativa en Laravel 11/12; en Laravel 10 utiliza LIKE
+Para LIKE portable en todas las ramas, usar `where('campo', 'like', $pattern)`.
+`whereLike()` conserva la API nativa en Laravel 11, 12 y 13. En Laravel 10 utiliza LIKE
 según la collation y rechaza la opción caseSensitive=true. Esta única comprobación
 de capacidad evita llamar a un método ausente sin ramas basadas en números de versión.
 
@@ -403,8 +405,8 @@ añadir transacción y bloqueo desde la aplicación cuando corresponda.
 ### Sustituir modelos
 
 Los modelos predeterminados no son final. Heredarlos conserva defaults y validación.
-Utilizar la propiedad protegida `$casts`, compatible con las tres ramas,
-en lugar del método casts() exclusivo de frameworks más recientes.
+La propiedad protegida `$casts` permite definir conversiones en todas las ramas
+compatibles, incluido Laravel 10.
 
 Para respetar una clase configurada, resolverla:
 
@@ -1284,37 +1286,33 @@ composer validate --strict
 
 El lock conserva un entorno de desarrollo Laravel 12/PHP 8.2.
 No determina las dependencias instaladas por las aplicaciones consumidoras.
-Para desarrollar con PHP 8.1/Laravel 10 hay que resolver las dependencias:
+Para probar Laravel 13 con PHP 8.3 o superior en una copia de desarrollo:
 
 ```bash
-composer update --with "orchestra/testbench:8.*" --with "phpunit/phpunit:10.5.*"
+composer update --with "orchestra/testbench:^11.0" --with "phpunit/phpunit:^12.5.8"
+composer check-platform-reqs
+composer test
 ```
 
-Para Laravel 11 usar Testbench 9.*, y para Laravel 12 usar 10.*;
-en ambas ramas puede emplearse PHPUnit 11.5.*.
 En Windows puede invocarse el PHAR con PHP para evitar que cmd interprete
 los caracteres de las restricciones de versión.
 
-GitHub Actions comprueba estas combinaciones:
-
-| Laravel | PHP |
-| --- | --- |
-| 10 | 8.1, 8.2, 8.3 |
-| 11 | 8.2, 8.4 |
-| 12 | 8.2, 8.4 |
-
-La matriz principal usa BaconQrCode 3. Una combinación adicional de Laravel 12 /
-PHP 8.2 fuerza BaconQrCode `^2.0.8` mediante Composer y ejecuta la suite completa.
-Cada combinación ejecuta Composer validate, check-platform-reqs y PHPUnit.
-Un trabajo separado ejecuta Pint con el lock de referencia.
+GitHub Actions ejecuta la tabla de [compatibilidad](#compatibilidad-e-instalación)
+con BaconQrCode 3. También ejecuta la suite completa con BaconQrCode `^2.0.8`
+en Laravel 12 con PHP 8.2 y Laravel 13 con PHP 8.3.
+Cada combinación valida Composer, comprueba los requisitos de plataforma,
+ejecuta PHPUnit y audita las dependencias.
+Pint se ejecuta en un trabajo separado con el lock de referencia. En PHP 8.1
+la CI retira Pint de la copia de pruebas porque las versiones que superan
+los controles de seguridad requieren al menos PHP 8.2.
 No hay análisis estático configurado.
 
-Las ramas antiguas de Laravel tienen avisos de seguridad conocidos detectados por
-Composer audit. Solo su paso de resolución en CI permite esas dependencias para
-medir compatibilidad; el paso audit sigue mostrando los avisos y es informativo
-en Laravel 10/11. En Laravel 12 la auditoría debe pasar.
-No se desactiva el bloqueo de seguridad en el composer.json del paquete ni
-en la configuración de aplicaciones consumidoras.
+Para reproducir las pruebas de Laravel 10 y 11, use los pasos del
+[flujo de CI](.github/workflows/tests.yml) en una copia aislada. Las excepciones
+por avisos de seguridad se limitan a Laravel 10.50.5 y 11.57.2 en sus respectivos
+trabajos y a Carbon 2.73.0 en Laravel 10, que requiere Carbon 2.
+Laravel 12 y 13 se prueban sin excepciones. El paquete no cambia la política
+de seguridad de las aplicaciones consumidoras.
 
 ## Administración de catálogos por HTTP
 
